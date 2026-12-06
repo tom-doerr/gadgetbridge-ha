@@ -114,12 +114,30 @@ android {
         // Note: always bump BOTH versionCode and versionName!
         versionName "0.91.1"
         versionCode 248
+        // the fork's ha-build.sh: a code that rises with every build (util/SelfUpdater compares it)
+        if (findProperty('gbVersionCode') != null) {
+            versionName findProperty('gbVersionName')
+            versionCode Integer.valueOf(findProperty('gbVersionCode'))
+        }
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GIT_HASH_SHORT", "\"${getGitHashShort()}\""
+        // self-update (util/SelfUpdater): the folder holding version.json + gadgetbridge-ha.apk; set by the
+        // fork's build script (ha-build.sh) so no host is written into this repo; empty = off
+        buildConfigField "String", "SELF_UPDATE_URL", "\"${findProperty('gbSelfUpdateUrl') ?: ''}\""
         buildConfigField "boolean", "INTERNET_ACCESS", "true"
     }
 
     signingConfigs {
+        // the fork's self-updating debug build (ha-build.sh): every published APK must carry the key of the
+        // installed one, or Android refuses the update
+        ha {
+            if (findProperty('gbStoreFile') != null) {
+                storeFile file(findProperty('gbStoreFile'))
+                storePassword findProperty('gbStorePassword')
+                keyAlias findProperty('gbKeyAlias')
+                keyPassword findProperty('gbKeyPassword')
+            }
+        }
         nightly {
             if (System.getProperty("nightly_store_file") != null) {
                 storeFile file(System.getProperty("nightly_store_file"))
@@ -162,6 +180,9 @@ android {
         debug {
             applicationIdSuffix ".ha"
             versionNameSuffix "-ha"
+            if (findProperty('gbStoreFile') != null) {
+                signingConfig = signingConfigs.ha
+            }
         }
 
         release {
