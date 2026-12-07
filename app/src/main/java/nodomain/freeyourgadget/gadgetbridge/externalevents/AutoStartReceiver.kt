@@ -23,7 +23,6 @@ import android.content.Intent
 import android.util.Log
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
-import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 
 class AutoStartReceiver : BroadcastReceiver() {
@@ -37,16 +36,11 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         Log.i(TAG, "Boot or reinstall completed, starting Gadgetbridge")
 
-        // The fork updates itself (SelfUpdater), and an update kills the process and with it the watch
-        // connection; nothing else brings it back until the app is opened, so watch syncs stop. After our own
-        // reinstall, reconnect the last connected devices whatever the auto-connect setting says.
-        if (Intent.ACTION_MY_PACKAGE_REPLACED == intent.action) {
-            Log.i(TAG, "Reinstalled, reconnecting the last connected devices")
-            GBApplication.deviceService().connect()
-        } else if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
-            Log.i(TAG, "Auto-connect is enabled, attempting to connect")
-            GBApplication.deviceService().connect()
-        }
+        // The fork updates itself (SelfUpdater): an update, like a phone restart, ends the process and with it
+        // the watch connection, and nothing else brings it back until the app is opened, so watch syncs stop.
+        // After a reinstall or a boot, reconnect the last connected devices whatever the auto-connect setting says.
+        Log.i(TAG, "Reconnecting the last connected devices")
+        GBApplication.deviceService().connect()
 
         Log.i(TAG, "Going to enable periodic db exporter")
         PeriodicDbExporter.scheduleNextExecution(context)
