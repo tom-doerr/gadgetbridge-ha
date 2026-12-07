@@ -37,7 +37,13 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         Log.i(TAG, "Boot or reinstall completed, starting Gadgetbridge")
 
-        if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
+        // The fork updates itself (SelfUpdater), and an update kills the process and with it the watch
+        // connection; nothing else brings it back until the app is opened, so watch syncs stop. After our own
+        // reinstall, reconnect the last connected devices whatever the auto-connect setting says.
+        if (Intent.ACTION_MY_PACKAGE_REPLACED == intent.action) {
+            Log.i(TAG, "Reinstalled, reconnecting the last connected devices")
+            GBApplication.deviceService().connect()
+        } else if (GBApplication.getPrefs().getBoolean(GBPrefs.AUTO_CONNECT_BLUETOOTH, false)) {
             Log.i(TAG, "Auto-connect is enabled, attempting to connect")
             GBApplication.deviceService().connect()
         }
