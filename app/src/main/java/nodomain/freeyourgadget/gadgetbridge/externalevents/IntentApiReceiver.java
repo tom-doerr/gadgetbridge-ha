@@ -84,7 +84,9 @@ public class IntentApiReceiver extends BroadcastReceiver {
 
         switch (intent.getAction()) {
             case COMMAND_ACTIVITY_SYNC:
-                if (!prefs.getBoolean("intent_api_allow_activity_sync", false)) {
+                // The fork: on by default, so a desktop can ask for a fresh watch fetch (through Home Assistant's
+                // companion app, command_broadcast_intent) without a setting on the phone first.
+                if (!prefs.getBoolean("intent_api_allow_activity_sync", true)) {
                     LOG.warn("Intent API activity sync trigger not allowed");
                     return;
                 }

@@ -550,6 +550,7 @@
                 app:iconSpaceReserved="false">
 
                 <SwitchPreferenceCompat
+                    android:defaultValue="true"
                     android:key="intent_api_allow_activity_sync"
                     android:layout="@layout/preference_checkbox"
                     android:summary="@string/intent_api_allow_activity_sync_summary"
