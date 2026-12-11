@@ -124,6 +124,17 @@ public class PostgresLogUploaderTest {
     }
 
     @Test
+    public void aLineLoggedManyTimesInARowIsKeptOnceAndCounted() {
+        final LogUploadBuffer.RepeatCounter repeats = new LogUploadBuffer.RepeatCounter();
+        assertEquals("the first line is kept", 0, repeats.offer("a"));
+        assertEquals(-1, repeats.offer("a"));
+        assertEquals(-1, repeats.offer("a"));
+        assertEquals("the next different line reports the two dropped copies", 2, repeats.offer("b"));
+        assertEquals("a line seen once reports nothing", 0, repeats.offer("a"));
+        assertEquals("only repeats in a row count: this a is kept again", 0, repeats.offer("c"));
+    }
+
+    @Test
     public void theRetryDelayGrowsToItsCap() {
         long delay = PostgresLogUploader.FLUSH_DELAY_MS;
         delay = PostgresLogUploader.nextRetryDelay(delay);

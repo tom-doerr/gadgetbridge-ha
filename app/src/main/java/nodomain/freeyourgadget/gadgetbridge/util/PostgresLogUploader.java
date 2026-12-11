@@ -95,6 +95,7 @@ public final class PostgresLogUploader {
     private static final long SESSION_MS = System.currentTimeMillis(); // one per app process
     private static final AtomicLong SEQ = new AtomicLong();
     private static final LogUploadBuffer BUFFER = new LogUploadBuffer(MAX_BUFFERED_LINES);
+    private static final LogUploadBuffer.RepeatCounter REPEATS = new LogUploadBuffer.RepeatCounter();
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
         final Thread thread = new Thread(r, "pg-log-upload");
         thread.setDaemon(true);
@@ -193,6 +194,14 @@ public final class PostgresLogUploader {
             final IThrowableProxy throwable = event.getThrowableProxy();
             if (throwable != null) {
                 message = message + "\n" + ThrowableProxyUtil.asString(throwable);
+            }
+            final long repeated = REPEATS.offer(level + "|" + event.getLoggerName() + "|" + message);
+            if (repeated < 0) {
+                return;
+            }
+            if (repeated > 0) {
+                buffer(event.getTimeStamp(), "INFO", "log-upload", event.getThreadName(),
+                        "the line before this one was logged " + repeated + " more times in a row");
             }
             if (level >= ERROR_INT
                     && System.currentTimeMillis() - lastSnapshotAt > SNAPSHOT_ON_ERROR_INTERVAL_MS) {

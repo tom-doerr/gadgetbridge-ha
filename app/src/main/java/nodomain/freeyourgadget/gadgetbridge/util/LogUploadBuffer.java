@@ -45,6 +45,30 @@ final class LogUploadBuffer {
         }
     }
 
+    /**
+     * Collapses consecutive identical lines: the first is kept, the rest are only counted. One scan logs the
+     * same warning thousands of times; uploaded one by one they would push everything else out of the buffer.
+     */
+    static final class RepeatCounter {
+        private String lastKey;
+        private long repeats;
+
+        /**
+         * @return -1 when this line repeats the one before it (drop it); otherwise how often the line before
+         * it was repeated after its first copy (0 = never), which the caller reports before the new line.
+         */
+        synchronized long offer(final String key) {
+            if (key.equals(lastKey)) {
+                repeats++;
+                return -1;
+            }
+            final long repeated = repeats;
+            lastKey = key;
+            repeats = 0;
+            return repeated;
+        }
+    }
+
     private final ArrayDeque<Line> lines = new ArrayDeque<>();
     private final int capacity;
     private long dropped = 0;
