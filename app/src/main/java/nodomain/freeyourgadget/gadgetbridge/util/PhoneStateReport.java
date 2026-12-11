@@ -17,6 +17,8 @@
 package nodomain.freeyourgadget.gadgetbridge.util;
 
 import android.Manifest;
+import android.app.ActivityManager;
+import android.app.ApplicationExitInfo;
 import android.bluetooth.BluetoothAdapter;
 import android.bluetooth.BluetoothClass;
 import android.bluetooth.BluetoothDevice;
@@ -32,8 +34,11 @@ import android.os.PowerManager;
 import androidx.core.content.ContextCompat;
 import androidx.core.location.LocationManagerCompat;
 
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -166,6 +171,19 @@ final class PhoneStateReport {
             text.append("self-update: off (built without an update URL)\n");
         }
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            // why the app's process ended the last times: a crash, Android, an update, the user
+            final ActivityManager activity = (ActivityManager) context.getSystemService(Context.ACTIVITY_SERVICE);
+            final SimpleDateFormat time = new SimpleDateFormat("MM-dd HH:mm:ss", Locale.ROOT);
+            text.append("last process exits:\n");
+            for (final ApplicationExitInfo exit : activity.getHistoricalProcessExitReasons(null, 0, 5)) {
+                text.append("  ").append(time.format(new Date(exit.getTimestamp()))).append(' ')
+                        .append(exitReasonName(exit.getReason())).append(" status=").append(exit.getStatus())
+                        .append(" importance=").append(exit.getImportance())
+                        .append(" \"").append(exit.getDescription()).append("\"\n");
+            }
+        }
+
         final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
         if (adapter == null) {
             text.append("bluetooth: no adapter\n");
@@ -216,6 +234,14 @@ final class PhoneStateReport {
         } catch (final Exception e) {
             return "unknown";
         }
+    }
+
+    /** ApplicationExitInfo.REASON_* */
+    static String exitReasonName(final int reason) {
+        final String[] names = {"UNKNOWN", "EXIT_SELF", "SIGNALED", "LOW_MEMORY", "CRASH", "CRASH_NATIVE", "ANR",
+                "INITIALIZATION_FAILURE", "PERMISSION_CHANGE", "EXCESSIVE_RESOURCE_USAGE", "USER_REQUESTED",
+                "USER_STOPPED", "DEPENDENCY_DIED", "OTHER", "FREEZER", "PACKAGE_STATE_CHANGE", "PACKAGE_UPDATED"};
+        return reason >= 0 && reason < names.length ? names[reason] : String.valueOf(reason);
     }
 
     static String bondName(final int state) {

@@ -634,9 +634,20 @@ public class HuaweiSupportProvider {
         @Override
         public void handleException(Request.ResponseParseException e) {
             LOG.error("Authentication exception", e);
+            final GBDevice device = getDevice();
+            if (!firstConnection && device != null) {
+                // Fork: the watch rejected the key stored for it. That is the state after the watch was reset,
+                // or when the key came with a backup imported on another phone: every later connect would fail
+                // the same way. Connect once more as a first connection, which negotiates a new key. A first
+                // connection that fails does not get here again, so this cannot loop.
+                LOG.warn("The watch rejected the stored key: connecting again as a first connection");
+                GB.toast(context, "Watch rejected the stored key: pairing anew", Toast.LENGTH_LONG, GB.WARN);
+                GBApplication.deviceService(device).disconnect();
+                GBApplication.deviceService(device).connect(true);
+                return;
+            }
             GB.toast(context, R.string.authentication_failed_negotiation, Toast.LENGTH_LONG, GB.ERROR);
             // Disconnect as no communication can succeed after this point
-            final GBDevice device = getDevice();
             if (device != null) {
                 GBApplication.deviceService(device).disconnect();
             }

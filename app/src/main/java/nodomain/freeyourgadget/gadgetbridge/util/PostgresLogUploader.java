@@ -73,6 +73,9 @@ public final class PostgresLogUploader {
 
     private static final String PACKAGE = "nodomain.freeyourgadget.gadgetbridge.";
     static final String OWN_LOGGER = PACKAGE + "util.PostgresLogUploader";
+    private static final String CRASH_LOGGER = PACKAGE + "GBExceptionHandler";
+    private static final String UPLOAD_THREAD = "pg-log-upload";
+    private static final long CRASH_FLUSH_WAIT_MS = 4_000;
     static final String[] CONNECTION_LOGGERS = {
             PACKAGE + "activities.discovery.",
             PACKAGE + "util.BondingUtil",
@@ -98,7 +101,7 @@ public final class PostgresLogUploader {
     private static final LogUploadBuffer BUFFER = new LogUploadBuffer(MAX_BUFFERED_LINES);
     private static final LogUploadBuffer.RepeatCounter REPEATS = new LogUploadBuffer.RepeatCounter();
     private static final ScheduledExecutorService EXECUTOR = Executors.newSingleThreadScheduledExecutor(r -> {
-        final Thread thread = new Thread(r, "pg-log-upload");
+        final Thread thread = new Thread(r, UPLOAD_THREAD);
         thread.setDaemon(true);
         return thread;
     });
@@ -211,7 +214,33 @@ public final class PostgresLogUploader {
             }
             buffer(event.getTimeStamp(), event.getLevel().toString(), event.getLoggerName(),
                     event.getThreadName(), message);
-            scheduleFlush();
+            if (event.getLoggerName().equals(CRASH_LOGGER)) {
+                flushBeforeTheProcessDies();
+            } else {
+                scheduleFlush();
+            }
+        }
+    }
+
+    /**
+     * The app is crashing: the handler that logged this line ends the process next, and the buffer with it.
+     * Holds the crashing thread for up to {@link #CRASH_FLUSH_WAIT_MS} so the crash and the lines before it
+     * still reach the database.
+     */
+    private static void flushBeforeTheProcessDies() {
+        if (UPLOAD_THREAD.equals(Thread.currentThread().getName())) {
+            return; // the upload thread itself crashed: nobody is left to send
+        }
+        try {
+            EXECUTOR.submit(() -> {
+                try {
+                    flushOnce();
+                } catch (final Throwable t) {
+                    LOG.error("Could not send the log before the crash ended the process", t);
+                }
+            }).get(CRASH_FLUSH_WAIT_MS, TimeUnit.MILLISECONDS);
+        } catch (final Exception e) {
+            LOG.warn("Gave up waiting for the log upload before the crash ended the process", e);
         }
     }
 
