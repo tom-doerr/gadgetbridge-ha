@@ -643,7 +643,10 @@ public class HuaweiSupportProvider {
                 LOG.warn("The watch rejected the stored key: connecting again as a first connection");
                 GB.toast(context, "Watch rejected the stored key: pairing anew", Toast.LENGTH_LONG, GB.WARN);
                 GBApplication.deviceService(device).disconnect();
-                GBApplication.deviceService(device).connect(true);
+                // Not at once: until the disconnect has run, the device still counts as authenticating and
+                // the connect is ignored (seen on the first try of this fallback).
+                new Handler(Looper.getMainLooper()).postDelayed(
+                        () -> GBApplication.deviceService(device).connect(true), 2000);
                 return;
             }
             GB.toast(context, R.string.authentication_failed_negotiation, Toast.LENGTH_LONG, GB.ERROR);
