@@ -158,6 +158,13 @@ final class PhoneStateReport {
                 .append(power != null && power.isIgnoringBatteryOptimizations(context.getPackageName())
                         ? "exempt" : "APPLIED")
                 .append('\n');
+        if (SelfUpdater.enabled()) {
+            text.append("self-update: may install its updates=").append(SelfUpdater.mayInstall(context) ? "yes" : "NO")
+                    .append(", may reopen after one (display over other apps)=")
+                    .append(SelfUpdater.mayReopen(context) ? "yes" : "no").append('\n');
+        } else {
+            text.append("self-update: off (built without an update URL)\n");
+        }
 
         final BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
         if (adapter == null) {

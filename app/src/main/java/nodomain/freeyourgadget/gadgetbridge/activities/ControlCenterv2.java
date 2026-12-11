@@ -337,6 +337,7 @@ public class ControlCenterv2 extends AppCompatActivity
     @Override
     protected void onResume() {
         super.onResume();
+        SelfUpdater.askForMissingPermissions(this);
         SelfUpdater.check(this, true);
         handleShortcut(getIntent());
         if (isLanguageInvalid || isThemeInvalid) {

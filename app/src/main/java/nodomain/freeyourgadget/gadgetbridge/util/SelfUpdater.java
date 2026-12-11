@@ -16,6 +16,7 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.util;
 
+import android.app.Activity;
 import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.BroadcastReceiver;
@@ -28,6 +29,10 @@ import android.provider.Settings;
 import android.widget.Toast;
 
 import androidx.core.app.NotificationCompat;
+import androidx.lifecycle.Lifecycle;
+import androidx.lifecycle.ProcessLifecycleOwner;
+
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 
 import org.json.JSONObject;
 import org.slf4j.Logger;
@@ -41,6 +46,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
+import nodomain.freeyourgadget.gadgetbridge.GBApplication;
 import nodomain.freeyourgadget.gadgetbridge.R;
 
 /**
@@ -53,12 +59,21 @@ import nodomain.freeyourgadget.gadgetbridge.R;
  * (MY_PACKAGE_REPLACED) reconnects the watch in the new version.
  *
  * Checks run when the main screen opens and after every PostgreSQL upload (= after every watch fetch).
+ * <p>
+ * Two Android settings decide whether this works, and the app says so when one is missing
+ * ({@link #askForMissingPermissions}): "install unknown apps" (without it no update installs) and "display over
+ * other apps" (optional: with it the app reopens by itself when an update replaced it while it was on screen).
  */
 public final class SelfUpdater {
     private static final Logger LOG = LoggerFactory.getLogger(SelfUpdater.class);
     private static final String APK = "gadgetbridge-ha.apk";
     private static final int NOTIFICATION_ID = 4711;
     private static final long RETRY_SAME_MS = 10 * 60 * 1000L;  // a version not installed 10 min after its commit is tried again
+    private static final int PERMISSION_NOTIFICATION_ID = 4712;
+    private static final String PREF_REOPEN_DECLINED = "self_update_reopen_declined";
+    private static final String PREF_REOPEN_AT_MS = "self_update_reopen_at_ms";
+    private static final long REOPEN_WINDOW_MS = 5 * 60 * 1000L;  // an install that took longer does not reopen
+    private static final AtomicBoolean ASKED = new AtomicBoolean(false);  // one question per app start
 
     // One check at a time, and each version committed once: committing one APK twice made the sitecam phone ask
     // for a tap.
@@ -73,9 +88,96 @@ public final class SelfUpdater {
         return !BuildConfig.SELF_UPDATE_URL.isEmpty();
     }
 
+    public static boolean mayInstall(final Context context) {
+        return context.getPackageManager().canRequestPackageInstalls();
+    }
+
+    public static boolean mayReopen(final Context context) {
+        return Settings.canDrawOverlays(context);
+    }
+
+    static Intent installSetting(final Context context) {
+        return new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.getPackageName()));
+    }
+
+    /**
+     * Main screen: when a setting the self-update needs is missing, says which one and offers to open it.
+     * One dialog per app start; the required one (installing) comes first and is asked at every start until
+     * granted, the optional one (reopening) can be declined for good.
+     */
+    public static void askForMissingPermissions(final Activity activity) {
+        if (!enabled() || activity.isFinishing()) {
+            return;
+        }
+        if (!mayInstall(activity)) {
+            if (ASKED.getAndSet(true)) {
+                return;
+            }
+            LOG.warn("Self-update is blocked: Gadgetbridge may not install apps; asking for the setting");
+            new MaterialAlertDialogBuilder(activity)
+                    .setTitle("Gadgetbridge cannot update itself")
+                    .setMessage("Android does not let this app install its own updates yet, so it stays on version "
+                            + BuildConfig.VERSION_NAME + ".\n\nOpen the setting and switch on \"Allow from this source\".")
+                    .setPositiveButton("Open setting", (dialog, which) -> activity.startActivity(installSetting(activity)))
+                    .setNegativeButton("Not now", null)
+                    .show();
+            return;
+        }
+        GB.removeNotification(PERMISSION_NOTIFICATION_ID, activity);
+        if (!mayReopen(activity) && !GBApplication.getPrefs().getBoolean(PREF_REOPEN_DECLINED, false)) {
+            if (ASKED.getAndSet(true)) {
+                return;
+            }
+            LOG.info("Gadgetbridge may not reopen itself after an update; asking for the setting");
+            new MaterialAlertDialogBuilder(activity)
+                    .setTitle("Reopen after an update?")
+                    .setMessage("An update closes Gadgetbridge. With \"display over other apps\" allowed, it reopens "
+                            + "by itself when it was on screen. Without it the watch still reconnects in the "
+                            + "background; only the screen stays closed.")
+                    .setPositiveButton("Open setting", (dialog, which) -> activity.startActivity(
+                            new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + activity.getPackageName()))))
+                    .setNegativeButton("Not now", null)
+                    .setNeutralButton("Don't ask again", (dialog, which) -> GBApplication.getPrefs().getPreferences()
+                            .edit().putBoolean(PREF_REOPEN_DECLINED, true).apply())
+                    .show();
+        }
+    }
+
+    /**
+     * Called by the new version right after an update replaced the app: opens the main screen again when the
+     * update began with the app on screen and Android allows it ("display over other apps").
+     */
+    public static void reopenAfterUpdate(final Context context) {
+        final android.content.SharedPreferences prefs = GBApplication.getPrefs().getPreferences();
+        final long wantedAt = prefs.getLong(PREF_REOPEN_AT_MS, 0);
+        if (wantedAt == 0) {
+            return;  // the update began in the background: stay there
+        }
+        prefs.edit().remove(PREF_REOPEN_AT_MS).apply();
+        final long age = System.currentTimeMillis() - wantedAt;
+        if (age < 0 || age > REOPEN_WINDOW_MS) {
+            LOG.info("Not reopening after the update: it began {} s ago", age / 1000);
+            return;
+        }
+        if (!mayReopen(context)) {
+            LOG.warn("Updated to {} while on screen, but may not reopen: \"display over other apps\" is not allowed",
+                    BuildConfig.VERSION_NAME);
+            return;
+        }
+        final Intent launch = context.getPackageManager().getLaunchIntentForPackage(context.getPackageName());
+        if (launch == null) {
+            LOG.error("Cannot reopen after the update: the app has no launch intent");
+            return;
+        }
+        LOG.info("Updated to {} while on screen: reopening", BuildConfig.VERSION_NAME);
+        context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+    }
+
     /**
      * Asks the server and installs a newer version. Returns at once; the work runs on its own thread.
-     * `foreground`: called from the open main screen, so a missing install permission opens its settings page.
+     * `foreground`: called from the open main screen, where {@link #askForMissingPermissions} has already
+     * said so if the app may not install; from the background a notification says it.
      */
     public static void check(final Context context, final boolean foreground) {
         if (!enabled() || !RUNNING.compareAndSet(false, true)) {
@@ -109,16 +211,26 @@ public final class SelfUpdater {
         if (code == committedCode && System.currentTimeMillis() - committedAtMs < RETRY_SAME_MS) {
             return;  // already on its way
         }
-        if (!app.getPackageManager().canRequestPackageInstalls()) {
-            LOG.warn("Version {} is published, but Gadgetbridge may not install apps yet", name);
-            if (foreground) {
-                GB.toast(app, "Update " + name + " is ready: allow Gadgetbridge to install apps", Toast.LENGTH_LONG, GB.INFO);
-                final Intent allow = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                        Uri.parse("package:" + app.getPackageName()));
-                app.startActivity(allow.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        if (!mayInstall(app)) {
+            LOG.warn("Version {} is published, but Gadgetbridge may not install apps (running {})", name,
+                    BuildConfig.VERSION_NAME);
+            if (!foreground) {
+                final PendingIntent tap = PendingIntent.getActivity(app, 0,
+                        installSetting(app).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                GB.notify(PERMISSION_NOTIFICATION_ID,
+                        new NotificationCompat.Builder(app, GB.NOTIFICATION_CHANNEL_HIGH_PRIORITY_ID)
+                                .setSmallIcon(R.drawable.ic_notification)
+                                .setContentTitle("Gadgetbridge cannot update itself")
+                                .setContentText("Tap to allow it to install its update " + name)
+                                .setContentIntent(tap)
+                                .setOnlyAlertOnce(true)
+                                .setAutoCancel(true)
+                                .build(), app);
             }
             return;
         }
+        GB.removeNotification(PERMISSION_NOTIFICATION_ID, app);
         GB.toast(app, "Installing Gadgetbridge " + name + " over " + BuildConfig.VERSION_NAME, Toast.LENGTH_LONG, GB.INFO);
         install(app);
         committedCode = code;
@@ -177,6 +289,17 @@ public final class SelfUpdater {
             final Intent intent = new Intent(app, StatusReceiver.class);
             final PendingIntent pending = PendingIntent.getBroadcast(app, id, intent,
                     PendingIntent.FLAG_MUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+            // remembered across the install, which ends this process: was the app on screen?
+            final boolean onScreen = ProcessLifecycleOwner.get().getLifecycle().getCurrentState()
+                    .isAtLeast(Lifecycle.State.STARTED);
+            final android.content.SharedPreferences.Editor reopen = GBApplication.getPrefs().getPreferences().edit();
+            if (onScreen) {
+                reopen.putLong(PREF_REOPEN_AT_MS, System.currentTimeMillis());
+            } else {
+                reopen.remove(PREF_REOPEN_AT_MS);
+            }
+            reopen.commit();  // not apply(): the process may die before an async write lands
+            LOG.info("Committing the update (app on screen: {})", onScreen);
             session.commit(pending.getIntentSender());
         }
     }

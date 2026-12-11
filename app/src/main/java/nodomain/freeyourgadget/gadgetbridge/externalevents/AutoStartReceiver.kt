@@ -23,10 +23,14 @@ import android.content.Intent
 import android.util.Log
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
+import nodomain.freeyourgadget.gadgetbridge.util.SelfUpdater
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 
 class AutoStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (Intent.ACTION_MY_PACKAGE_REPLACED == intent.action) {
+            SelfUpdater.reopenAfterUpdate(context)  // the screen, if the update took it away; logs why not
+        }
         if (!GBApplication.getPrefs().autoStart) {
             return
         }
