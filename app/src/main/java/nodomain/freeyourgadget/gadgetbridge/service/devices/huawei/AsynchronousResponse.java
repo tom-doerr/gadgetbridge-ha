@@ -556,6 +556,8 @@ public class AsynchronousResponse {
                     if (!(response instanceof Watchface.WatchfaceConfirm.Response))
                         throw new Request.ResponseTypeMismatchException(response, Watchface.WatchfaceConfirm.class);
                     Watchface.WatchfaceConfirm.Response resp = (Watchface.WatchfaceConfirm.Response) response;
+                    LOG.info("Watch reports on watch face {}: report type {} (2 = installed; it is then made the active one)",
+                            resp.fileName, resp.reportType);
                     SendWatchfaceConfirm sendWatchfaceConfirm = new SendWatchfaceConfirm(this.support, resp.fileName);
                     sendWatchfaceConfirm.doPerform();
                     if (resp.reportType == 0x02) {

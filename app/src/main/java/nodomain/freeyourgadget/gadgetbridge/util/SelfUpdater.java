@@ -189,6 +189,14 @@ public final class SelfUpdater {
                 run(app, foreground);
             } catch (final Exception e) {  // handled: logged and shown; the next check tries again
                 GB.toast(app, "Gadgetbridge update failed: " + e, Toast.LENGTH_LONG, GB.ERROR, e);
+            }
+            try {
+                // not while an app update is about to end this process in the middle of the transfer
+                if (System.currentTimeMillis() - committedAtMs > RETRY_SAME_MS) {
+                    WatchFileOffer.check(app);
+                }
+            } catch (final Exception e) {  // handled: logged; the next check tries again
+                LOG.error("Watch file offer not handled", e);
             } finally {
                 RUNNING.set(false);
             }

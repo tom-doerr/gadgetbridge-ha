@@ -2448,12 +2448,14 @@ public class HuaweiSupportProvider {
 
             @Override
             public void onUploadComplete() {
+                LOG.info("Upload to the watch complete");
                 HuaweiSupportProvider.this.huaweiUploadManager.unsetDeviceBusy();
                 HuaweiSupportProvider.this.onUploadProgress(R.string.updatefirmwareoperation_update_complete, 100, false);
             }
 
             @Override
             public void onError(int code) {
+                LOG.error("Upload to the watch failed with code {}", code);
                 if (code == 140004) {
                     LOG.error("Too many watchfaces installed or musics uploaded");
                     HuaweiSupportProvider.this.handleGBDeviceEvent(new GBDeviceEventDisplayMessage(HuaweiSupportProvider.this.getContext().getString(R.string.cannot_upload_watchface_too_many_watchfaces_installed), Toast.LENGTH_LONG, GB.ERROR));

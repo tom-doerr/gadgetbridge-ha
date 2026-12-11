@@ -103,6 +103,20 @@ SELECT ts, level, logger, message FROM gadgetbridge_samples_log
 WHERE ts > now() - interval '15 minutes' ORDER BY ts, seq;
 ```
 
+### Files for the watch from the update server
+
+A watch face or watch app can be installed without touching the phone. Put the file next to
+`version.json` on the update server together with `watch-install.json`:
+
+```json
+{"file": "my-face.hwt", "sha256": "<sha256 of the file, hex>"}
+```
+
+At its next update check (when the app is opened, and every few minutes while the debug log
+upload is on) the app downloads the file, checks the hash and sends it to the connected watch,
+as the install screen's Install button would. Each hash is handled once; publish a changed file
+to send again. The app's log says what happened, including the watch's answer.
+
 ## Building
 
 Standard Gadgetbridge build (`./gradlew assembleMainlineDebug`), with two fork-specific
