@@ -91,6 +91,7 @@ public final class PostgresLogUploader {
     private static final long SNAPSHOT_ON_ERROR_INTERVAL_MS = 10 * 60_000;
     private static final long RETENTION_CHECK_INTERVAL_MS = 24 * 60 * 60_000L;
     private static final int RETENTION_DAYS = 30;
+    private static final long UPDATE_CHECK_INTERVAL_MS = 10 * 60_000;
 
     private static final long SESSION_MS = System.currentTimeMillis(); // one per app process
     private static final AtomicLong SEQ = new AtomicLong();
@@ -113,6 +114,7 @@ public final class PostgresLogUploader {
     // only touched on the executor thread
     private static String readyTable = null;
     private static long retentionCheckedAt = 0;
+    private static long updateCheckedAt = 0;
     private static int failedFlushes = 0;
     private static String lastFailure = null;
 
@@ -269,6 +271,13 @@ public final class PostgresLogUploader {
             lastFailure = String.valueOf(t);
         }
         retryDelayMs = sent ? FLUSH_DELAY_MS : nextRetryDelay(retryDelayMs);
+        final Context context = appContext;
+        if (sent && context != null && System.currentTimeMillis() - updateCheckedAt > UPDATE_CHECK_INTERVAL_MS) {
+            // The other background check runs after a watch fetch. A phone whose watch will not connect never
+            // fetches, so a fix published for exactly that case would wait until someone opens the app.
+            updateCheckedAt = System.currentTimeMillis();
+            SelfUpdater.check(context, false);
+        }
         FLUSH_SCHEDULED.set(false);
         if (!BUFFER.isEmpty()) {
             scheduleFlush();
