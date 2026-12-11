@@ -4840,6 +4840,10 @@
     <string name="prefs_pg_upload_password_title">Database password</string>
     <string name="prefs_pg_upload_password_summary">Stored only in this app\'s preferences</string>
     <string name="prefs_pg_upload_table_title">Table name</string>
+    <string name="prefs_pg_log_upload_title">Debug log upload</string>
+    <string name="prefs_pg_log_upload_off">Off</string>
+    <string name="prefs_pg_log_upload_connection">Scanning, pairing and connecting (default)</string>
+    <string name="prefs_pg_log_upload_all">Everything, including the data exchanged with the watch</string>
     <string name="pref_health_connect_enabled">Enable Health Connect Export</string>
     <string name="pref_health_connect_manual_settings">Manage Health Connect Data</string>
     <string name="pref_health_connect_settings">Health Connect Settings</string>

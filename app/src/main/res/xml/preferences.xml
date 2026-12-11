@@ -463,6 +463,17 @@
                     app:iconSpaceReserved="false"
                     app:useSimpleSummaryProvider="true" />
 
+                <ListPreference
+                    android:defaultValue="connection"
+                    android:dependency="pg_upload_enabled"
+                    android:entries="@array/prefs_pg_log_upload_entries"
+                    android:entryValues="@array/prefs_pg_log_upload_values"
+                    android:key="pg_log_upload"
+                    android:title="@string/prefs_pg_log_upload_title"
+                    android:dialogTitle="@string/prefs_pg_log_upload_title"
+                    app:iconSpaceReserved="false"
+                    app:useSimpleSummaryProvider="true" />
+
             </PreferenceCategory>
         </PreferenceScreen>
 

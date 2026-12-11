@@ -699,7 +699,7 @@ public final class PostgresUploader {
         }
     }
 
-    private static final class Config {
+    static final class Config {  // also read by PostgresLogUploader
         final String url;
         final String user;
         final String password;

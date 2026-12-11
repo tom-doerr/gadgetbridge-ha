@@ -5779,6 +5779,16 @@
         <item>@string/media_source_audio_card</item>
         <item>@string/media_source_aux</item>
     </string-array>
+    <string-array name="prefs_pg_log_upload_entries">
+        <item>@string/prefs_pg_log_upload_off</item>
+        <item>@string/prefs_pg_log_upload_connection</item>
+        <item>@string/prefs_pg_log_upload_all</item>
+    </string-array>
+    <string-array name="prefs_pg_log_upload_values" translatable="false">
+        <item>off</item>
+        <item>connection</item>
+        <item>all</item>
+    </string-array>
     <string-array name="sinilink_media_source_values">
         <item>tf</item>
         <item>usb</item>

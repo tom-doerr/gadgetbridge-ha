@@ -132,6 +132,7 @@ public class GBPrefs extends Prefs {
     public static final String PG_UPLOAD_USER = "pg_upload_user";
     public static final String PG_UPLOAD_PASSWORD = "pg_upload_password";
     public static final String PG_UPLOAD_TABLE = "pg_upload_table";
+    public static final String PG_LOG_UPLOAD = "pg_log_upload";  // PostgresLogUploader.MODE_*
 
     @Deprecated
     public GBPrefs(Prefs prefs) {

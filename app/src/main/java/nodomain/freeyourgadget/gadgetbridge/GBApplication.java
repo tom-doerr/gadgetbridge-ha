@@ -87,6 +87,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.AndroidUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.BondingUtil;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
+import nodomain.freeyourgadget.gadgetbridge.util.PostgresLogUploader;
 import nodomain.freeyourgadget.gadgetbridge.util.InternetHelperSingleton;
 import nodomain.freeyourgadget.gadgetbridge.util.LimitedQueue;
 import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils;
@@ -243,6 +244,11 @@ public class GBApplication extends Application {
                 prefs.getBoolean("log_to_file", false),
                 prefs.getBoolean("log_level_trace", false)
         );
+
+        if (!GBEnvironment.env().isTest()) {
+            // from here on the app's log lines can reach the fork's PostgreSQL log table (remote debugging)
+            PostgresLogUploader.install(this);
+        }
 
         if (!environmentSetup) {
             // setup db after the environment is set up, but don't do it in test mode

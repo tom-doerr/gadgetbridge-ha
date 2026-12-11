@@ -28,7 +28,7 @@ systemd-run --user --scope -q -p MemoryMax=9G --nice=19 env ANDROID_HOME="$ANDRO
     "-PgbVersionCode=$code" "-PgbVersionName=$name" "-PgbSelfUpdateUrl=$GB_SELF_UPDATE_URL" \
     "-PgbStoreFile=$GB_STORE_FILE" "-PgbStorePassword=$GB_STORE_PASSWORD" \
     "-PgbKeyAlias=$GB_KEY_ALIAS" "-PgbKeyPassword=$GB_KEY_PASSWORD" \
-    testMainlineDebugUnitTest --tests '*PostgresUploader*' assembleMainlineDebug
+    testMainlineDebugUnitTest --tests '*PostgresUploader*' --tests '*PostgresLogUploader*' assembleMainlineDebug
 apk=app/build/outputs/apk/mainline/debug/app-mainline-debug.apk
 if [ "${1:-}" = "--no-publish" ]; then
     echo "built $name ($code), not published: $apk"

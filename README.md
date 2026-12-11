@@ -75,6 +75,34 @@ SELECT sample_ts AS time, value FROM gadgetbridge_samples
 WHERE metric = 'hrv_rmssd' ORDER BY 1;
 ```
 
+### Remote debugging through PostgreSQL
+
+With the PostgreSQL upload on, the app also sends its own log to the table
+`<table name>_log` (default `gadgetbridge_samples_log`), so a problem on the phone can be
+read from the database without touching the phone. Unlike the sample upload this needs no
+connected watch: it is meant for the case where the watch will not pair or connect.
+
+| Row | What it holds |
+|---|---|
+| the app's log lines | `level`, `logger`, `message` (with the stack trace of an error) |
+| `logger = 'bluetooth-event'` | Android's pairing and link events: bond state changes with the reason a pairing failed, link up/down, what a classic scan found |
+| `logger = 'snapshot'` | app version, permissions, location on/off, battery optimization, Android's paired devices, the app's devices with their state and what each can install; written at app start, after a pairing event and after an error |
+
+Settings → *PostgreSQL upload* → *Debug log upload* picks how much is sent: **Off**,
+**Scanning, pairing and connecting** (default: everything at INFO and above, plus the
+debug lines of scanning and pairing) or **Everything** (all debug lines, including the
+data exchanged with the watch, which can hold notification text).
+
+Lines are sent about 15 s after they are written. While the database is unreachable up to
+20,000 lines wait in memory and the upload retries with a growing delay (30 s to 15 min).
+Rows older than 30 days are deleted. Every role that may read the samples table is granted
+`SELECT` on the log table when the app creates it.
+
+```sql
+SELECT ts, level, logger, message FROM gadgetbridge_samples_log
+WHERE ts > now() - interval '15 minutes' ORDER BY ts, seq;
+```
+
 ## Building
 
 Standard Gadgetbridge build (`./gradlew assembleMainlineDebug`), with two fork-specific
