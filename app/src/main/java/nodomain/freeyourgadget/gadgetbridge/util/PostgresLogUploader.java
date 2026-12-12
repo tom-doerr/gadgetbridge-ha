@@ -302,10 +302,10 @@ public final class PostgresLogUploader {
         retryDelayMs = sent ? FLUSH_DELAY_MS : nextRetryDelay(retryDelayMs);
         final Context context = appContext;
         if (sent && context != null && System.currentTimeMillis() - updateCheckedAt > UPDATE_CHECK_INTERVAL_MS) {
-            // The other background check runs after a watch fetch. A phone whose watch will not connect never
-            // fetches, so a fix published for exactly that case would wait until someone opens the app.
+            // The other background check for a file offered for the watch runs after a watch fetch; without
+            // this one, an offer would wait for the next fetch or until someone opens the app.
             updateCheckedAt = System.currentTimeMillis();
-            SelfUpdater.check(context, false);
+            WatchFileOffer.checkSoon(context);
         }
         FLUSH_SCHEDULED.set(false);
         if (!BUFFER.isEmpty()) {

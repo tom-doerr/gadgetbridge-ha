@@ -81,7 +81,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.GBChangeLog;
 import nodomain.freeyourgadget.gadgetbridge.util.GBPrefs;
 import nodomain.freeyourgadget.gadgetbridge.util.PermissionsUtils;
-import nodomain.freeyourgadget.gadgetbridge.util.SelfUpdater;
+import nodomain.freeyourgadget.gadgetbridge.util.WatchFileOffer;
 
 //TODO: extend AbstractGBActivity, but it requires actionbar that is not available
 public class ControlCenterv2 extends AppCompatActivity
@@ -337,8 +337,7 @@ public class ControlCenterv2 extends AppCompatActivity
     @Override
     protected void onResume() {
         super.onResume();
-        SelfUpdater.askForMissingPermissions(this);
-        SelfUpdater.check(this, true);
+        WatchFileOffer.checkSoon(this);
         handleShortcut(getIntent());
         if (isLanguageInvalid || isThemeInvalid) {
             isLanguageInvalid = false;

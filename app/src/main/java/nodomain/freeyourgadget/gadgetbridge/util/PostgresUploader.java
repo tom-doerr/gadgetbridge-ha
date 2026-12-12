@@ -123,7 +123,7 @@ public final class PostgresUploader {
             } finally {
                 RUNNING.set(false);
             }
-            SelfUpdater.check(GBApplication.getContext(), false);  // after the upload, so an update never cuts it off
+            WatchFileOffer.checkSoon(GBApplication.getContext());  // a file the server offers for the watch
         });
     }
 

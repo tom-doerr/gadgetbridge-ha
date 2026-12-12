@@ -23,14 +23,10 @@ import android.content.Intent
 import android.util.Log
 import nodomain.freeyourgadget.gadgetbridge.GBApplication
 import nodomain.freeyourgadget.gadgetbridge.database.PeriodicDbExporter
-import nodomain.freeyourgadget.gadgetbridge.util.SelfUpdater
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter
 
 class AutoStartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (Intent.ACTION_MY_PACKAGE_REPLACED == intent.action) {
-            SelfUpdater.reopenAfterUpdate(context)  // the screen, if the update took it away; logs why not
-        }
         if (!GBApplication.getPrefs().autoStart) {
             return
         }
@@ -40,7 +36,7 @@ class AutoStartReceiver : BroadcastReceiver() {
 
         Log.i(TAG, "Boot or reinstall completed, starting Gadgetbridge")
 
-        // The fork updates itself (SelfUpdater): an update, like a phone restart, ends the process and with it
+        // The fork's builds are installed over the running app: an update, like a phone restart, ends the process and with it
         // the watch connection, and nothing else brings it back until the app is opened, so watch syncs stop.
         // After a reinstall or a boot, reconnect the last connected devices whatever the auto-connect setting says.
         Log.i(TAG, "Reconnecting the last connected devices")

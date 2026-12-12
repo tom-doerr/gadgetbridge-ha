@@ -163,13 +163,18 @@ final class PhoneStateReport {
                 .append(power != null && power.isIgnoringBatteryOptimizations(context.getPackageName())
                         ? "exempt" : "APPLIED")
                 .append('\n');
-        if (SelfUpdater.enabled()) {
-            text.append("self-update: may install its updates=").append(SelfUpdater.mayInstall(context) ? "yes" : "NO")
-                    .append(", may reopen after one (display over other apps)=")
-                    .append(SelfUpdater.mayReopen(context) ? "yes" : "no").append('\n');
-        } else {
-            text.append("self-update: off (built without an update URL)\n");
+        // the app no longer installs its own updates: whoever installed this build installs the next one silently,
+        // anybody else needs a tap
+        String installer;
+        try {
+            installer = Build.VERSION.SDK_INT >= Build.VERSION_CODES.R
+                    ? context.getPackageManager().getInstallSourceInfo(context.getPackageName()).getInstallingPackageName()
+                    : context.getPackageManager().getInstallerPackageName(context.getPackageName());
+        } catch (final android.content.pm.PackageManager.NameNotFoundException e) {  // handled: said in the report
+            installer = "unknown (" + e + ")";
         }
+        text.append("updates: this build was installed by ").append(installer == null ? "nobody on record" : installer)
+                .append('\n');
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             // why the app's process ended the last times: a crash, Android, an update, the user

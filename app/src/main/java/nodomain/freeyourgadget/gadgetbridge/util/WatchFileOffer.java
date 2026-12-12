@@ -36,6 +36,7 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.util.Locale;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 import nodomain.freeyourgadget.gadgetbridge.BuildConfig;
 import nodomain.freeyourgadget.gadgetbridge.GBApplication;
@@ -59,6 +60,7 @@ public final class WatchFileOffer {
     private static final String PREF_HANDLED = "watch_file_offer_handled_sha256";
     private static final long MAX_BYTES = 64L * 1024 * 1024;
     private static volatile String waitingSaidFor = "";
+    private static final AtomicBoolean RUNNING = new AtomicBoolean(false);
 
     private WatchFileOffer() {
     }
@@ -87,7 +89,28 @@ public final class WatchFileOffer {
         return new Offer(file, sha256);
     }
 
-    /** Blocking; called on the update check's thread. */
+    /**
+     * Looks for an offer and acts on it. Returns at once; the work runs on its own thread, one check at a time.
+     * Called when the main screen opens, after every PostgreSQL upload (= after every watch fetch) and after a
+     * debug log upload. A build without a server URL does nothing.
+     */
+    public static void checkSoon(final Context context) {
+        if (BuildConfig.SELF_UPDATE_URL.isEmpty() || !RUNNING.compareAndSet(false, true)) {
+            return;
+        }
+        final Context app = context.getApplicationContext();
+        new Thread(() -> {
+            try {
+                check(app);
+            } catch (final Exception e) {  // handled: logged (and uploaded with the debug log); the next check tries again
+                LOG.error("Watch file offer not handled", e);
+            } finally {
+                RUNNING.set(false);
+            }
+        }, "watch-file-offer").start();
+    }
+
+    /** Blocking. */
     static void check(final Context app) throws Exception {
         final String json = get(BuildConfig.SELF_UPDATE_URL + "/" + OFFER);
         if (json == null) {

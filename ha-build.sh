@@ -1,8 +1,8 @@
 #!/bin/bash
-# Builds the fork's debug app (nodomain.freeyourgadget.gadgetbridge.ha) and publishes it for its self-update
-# (app/src/main/java/nodomain/freeyourgadget/gadgetbridge/util/SelfUpdater.java): gadgetbridge-ha.apk first,
-# version.json last, into $GB_PUBLISH_DIR. The installed app checks that folder at GB_SELF_UPDATE_URL when its
-# main screen opens and after every watch fetch, and installs a newer version over itself.
+# Builds the fork's debug app (nodomain.freeyourgadget.gadgetbridge.ha) and publishes it: gadgetbridge-ha.apk
+# first, version.json last, into $GB_PUBLISH_DIR, served at GB_SELF_UPDATE_URL. The app does not install its own
+# updates (it did until December 2026): a separate installer app on the phone watches version.json and installs
+# a newer build over the running one. The app itself reads only watch-install.json there (util/WatchFileOffer).
 # `ha-build.sh --no-publish` builds and tests only: the phone keeps its version.
 #
 # Machine details stay out of this public repo: they come from ~/.config/gadgetbridge-ha/build.env, e.g.

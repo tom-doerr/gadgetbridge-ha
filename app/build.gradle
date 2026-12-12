@@ -114,15 +114,16 @@ android {
         // Note: always bump BOTH versionCode and versionName!
         versionName "0.91.1"
         versionCode 248
-        // the fork's ha-build.sh: a code that rises with every build (util/SelfUpdater compares it)
+        // the fork's ha-build.sh: a code that rises with every build (the installer compares it)
         if (findProperty('gbVersionCode') != null) {
             versionName findProperty('gbVersionName')
             versionCode Integer.valueOf(findProperty('gbVersionCode'))
         }
         vectorDrawables.useSupportLibrary = true
         buildConfigField "String", "GIT_HASH_SHORT", "\"${getGitHashShort()}\""
-        // self-update (util/SelfUpdater): the folder holding version.json + gadgetbridge-ha.apk; set by the
-        // fork's build script (ha-build.sh) so no host is written into this repo; empty = off
+        // the folder ha-build.sh publishes to (version.json + gadgetbridge-ha.apk); the app itself reads only
+        // watch-install.json there (util/WatchFileOffer). Set by ha-build.sh so no host is written into this
+        // repo; empty = off. (The name is from when the app installed its own updates.)
         buildConfigField "String", "SELF_UPDATE_URL", "\"${findProperty('gbSelfUpdateUrl') ?: ''}\""
         buildConfigField "boolean", "INTERNET_ACCESS", "true"
     }
