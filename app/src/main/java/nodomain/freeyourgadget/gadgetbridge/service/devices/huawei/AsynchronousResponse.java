@@ -79,6 +79,7 @@ import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.Send
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SendWatchfaceOperation;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.SetMusicStatusRequest;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
+import nodomain.freeyourgadget.gadgetbridge.util.VoiceNote;
 
 /**
  * Handles responses that are not a reply to a request
@@ -147,6 +148,12 @@ public class AsynchronousResponse {
         if (response.serviceId == FindPhone.id && response.commandId == FindPhone.Response.id) {
             if (!(response instanceof FindPhone.Response))
                 throw new Request.ResponseTypeMismatchException(response, FindPhone.Response.class);
+
+            if (VoiceNote.enabled()) {  // the fork's voice note: Find Phone records instead of ringing
+                VoiceNote.onFindPhone(support.getContext(), support.getDevice(), ((FindPhone.Response) response).start,
+                        support::onStopFindPhone);
+                return;
+            }
 
             SharedPreferences sharedPreferences = GBApplication.getDeviceSpecificSharedPrefs(support.getDeviceMac());
 

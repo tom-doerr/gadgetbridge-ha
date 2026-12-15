@@ -11,6 +11,7 @@
 #   GB_STORE_FILE=$HOME/.config/gadgetbridge-ha/signing.keystore   (the key of the INSTALLED app)
 #   GB_STORE_PASSWORD=... GB_KEY_ALIAS=... GB_KEY_PASSWORD=...
 #   JAVA_HOME=... ANDROID_HOME=... GB_JDK_DIR=...   (toolchain: Gradle on 17, the app on 21)
+#   GB_VOICE_NOTE_URL=http://host:port/transcribe GB_VOICE_NOTE_TOKEN=...   (optional: the voice note's server)
 set -euo pipefail
 cd "$(dirname "$0")"
 # shellcheck source=/dev/null
@@ -26,9 +27,10 @@ systemd-run --user --scope -q -p MemoryMax=9G --nice=19 env ANDROID_HOME="$ANDRO
     ./gradlew --no-daemon --max-workers=4 -q \
     "-Dorg.gradle.java.installations.paths=$GB_JDK_DIR" "-Porg.gradle.java.installations.paths=$GB_JDK_DIR" \
     "-PgbVersionCode=$code" "-PgbVersionName=$name" "-PgbSelfUpdateUrl=$GB_SELF_UPDATE_URL" \
+    "-PgbVoiceNoteUrl=${GB_VOICE_NOTE_URL:-}" "-PgbVoiceNoteToken=${GB_VOICE_NOTE_TOKEN:-}" \
     "-PgbStoreFile=$GB_STORE_FILE" "-PgbStorePassword=$GB_STORE_PASSWORD" \
     "-PgbKeyAlias=$GB_KEY_ALIAS" "-PgbKeyPassword=$GB_KEY_PASSWORD" \
-    testMainlineDebugUnitTest --tests '*PostgresUploader*' --tests '*PostgresLogUploader*' --tests '*WatchFileOffer*' assembleMainlineDebug
+    testMainlineDebugUnitTest --tests '*PostgresUploader*' --tests '*PostgresLogUploader*' --tests '*WatchFileOffer*' --tests '*VoiceNoteTest*' assembleMainlineDebug
 apk=app/build/outputs/apk/mainline/debug/app-mainline-debug.apk
 if [ "${1:-}" = "--no-publish" ]; then
     echo "built $name ($code), not published: $apk"

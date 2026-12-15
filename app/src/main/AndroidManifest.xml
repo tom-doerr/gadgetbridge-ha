@@ -18,6 +18,10 @@
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <!-- Needed to communicate with already-paired Bluetooth devices. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- the fork's voice note: the watch's Find Phone records a note for transcription -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Since Android 10 -->
@@ -1058,6 +1062,17 @@
             </intent-filter>
         </activity>
 
+        <activity
+            android:name=".util.VoiceNoteActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:noHistory="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <service
+            android:name=".util.VoiceNoteService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
         <activity
             android:name=".activities.TextReceiverActivity"
             android:excludeFromRecents="true"

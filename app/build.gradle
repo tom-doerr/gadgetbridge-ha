@@ -126,6 +126,12 @@ android {
         // repo; empty = off. (The name is from when the app installed its own updates.)
         buildConfigField "String", "SELF_UPDATE_URL", "\"${findProperty('gbSelfUpdateUrl') ?: ''}\""
         buildConfigField "boolean", "INTERNET_ACCESS", "true"
+        // the fork's voice note (util/VoiceNote): transcription server and token, set by ha-build.sh from its
+        // untracked build.env like the update URL; empty = no default, the voice note starts off
+        def voiceNoteUrl = findProperty('gbVoiceNoteUrl') ?: ''
+        buildConfigField "String", "VOICE_NOTE_URL", "\"${voiceNoteUrl}\""
+        buildConfigField "String", "VOICE_NOTE_TOKEN", "\"${findProperty('gbVoiceNoteToken') ?: ''}\""
+        resValue "bool", "voice_note_default", voiceNoteUrl.isEmpty() ? "false" : "true"
     }
 
     signingConfigs {

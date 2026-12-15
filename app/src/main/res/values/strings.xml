@@ -4831,6 +4831,14 @@
     <string name="prefs_ha_upload_token_summary">Create one in Home Assistant: open the HA web UI, click your user name in the bottom-left sidebar, switch to the Security tab, scroll to &#8220;Long-lived access tokens&#8221;, tap &#8220;Create token&#8221;, copy it and paste it here. It is stored only in this app\'s preferences.</string>
     <string name="prefs_ha_upload_entity_prefix_title">Entity prefix</string>
     <string name="prefs_ha_upload_entity_prefix_summary">Creates sensor.&lt;prefix&gt;_heart_rate, sensor.&lt;prefix&gt;_hrv_rmssd, and related sensors</string>
+    <string name="prefs_voice_note_title">Voice note</string>
+    <string name="prefs_voice_note_summary">Find Phone on the watch records a voice note; its transcription is shown on the watch</string>
+    <string name="prefs_voice_note_enabled_title">Find Phone records a voice note</string>
+    <string name="prefs_voice_note_enabled_summary">Instead of ringing the phone: start Find Phone on the watch to record, stop it to send. Uses the watch\'s microphone when Android offers it, else the phone\'s.</string>
+    <string name="prefs_voice_note_url_title">Transcription server URL</string>
+    <string name="prefs_voice_note_token_title">Transcription server token</string>
+    <string name="prefs_voice_note_url_summary">Empty = the server this build was made with</string>
+    <string name="prefs_voice_note_token_summary">Sent as a Bearer token. Empty = the build\'s token</string>
     <string name="prefs_pg_upload_title">PostgreSQL upload</string>
     <string name="prefs_pg_upload_summary">Upload the complete sample history (activity, HRV, temperature, stress, sleep, workouts) to a PostgreSQL database</string>
     <string name="prefs_pg_upload_enabled_title">Enable PostgreSQL upload</string>

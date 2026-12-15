@@ -416,6 +416,42 @@
 
         <PreferenceScreen
             android:icon="@drawable/ic_settings_remote"
+            android:key="pref_screen_voice_note"
+            android:title="@string/prefs_voice_note_title"
+            android:summary="@string/prefs_voice_note_summary">
+
+            <PreferenceCategory
+                android:key="pref_key_voice_note"
+                android:title="@string/prefs_voice_note_title"
+                app:iconSpaceReserved="false">
+
+                <SwitchPreferenceCompat
+                    android:defaultValue="@bool/voice_note_default"
+                    android:key="voice_note_enabled"
+                    android:layout="@layout/preference_checkbox"
+                    android:title="@string/prefs_voice_note_enabled_title"
+                    android:summary="@string/prefs_voice_note_enabled_summary"
+                    app:iconSpaceReserved="false" />
+
+                <EditTextPreference
+                    android:dependency="voice_note_enabled"
+                    android:key="voice_note_url"
+                    android:title="@string/prefs_voice_note_url_title"
+                    android:summary="@string/prefs_voice_note_url_summary"
+                    app:iconSpaceReserved="false" />
+
+                <EditTextPreference
+                    android:dependency="voice_note_enabled"
+                    android:key="voice_note_token"
+                    android:title="@string/prefs_voice_note_token_title"
+                    android:summary="@string/prefs_voice_note_token_summary"
+                    app:iconSpaceReserved="false" />
+
+            </PreferenceCategory>
+        </PreferenceScreen>
+
+        <PreferenceScreen
+            android:icon="@drawable/ic_settings_remote"
             android:key="pref_screen_postgres_upload"
             android:title="@string/prefs_pg_upload_title"
             android:summary="@string/prefs_pg_upload_summary">
