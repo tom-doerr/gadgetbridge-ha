@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiPacket;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.FileUpload;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.Request;
 
 /**
@@ -119,6 +120,7 @@ public class ResponseManager {
 
                     // Asynchronous response
                     asynchronousResponse.handleResponse(receivedPacket);
+                    logUnasked(receivedPacket);
                 } else {
                     LOG.debug("Service: {}, command: {}, handled by: {}", Integer.toHexString(receivedPacket.serviceId & 0xff), Integer.toHexString(receivedPacket.commandId & 0xff), handler.getClass());
 
@@ -133,5 +135,20 @@ public class ResponseManager {
                 receivedPacket = null;
             }
         } while (left > 0);
+    }
+
+    /**
+     * Everything the watch sends on its own (not an answer to a request), at INFO, so the remote debug log
+     * shows which service a button press or a watch feature talks to without the full packet log.
+     * File transfer chunks are left out: hundreds per upload.
+     */
+    private static void logUnasked(final HuaweiPacket packet) {
+        if (packet.serviceId == FileUpload.id) {
+            return;
+        }
+        final String tlv = packet.getTlv() == null ? "no TLV" : packet.getTlv().toString();
+        LOG.info("Watch sent service 0x{} command 0x{} on its own: {}",
+                Integer.toHexString(packet.serviceId & 0xff), Integer.toHexString(packet.commandId & 0xff),
+                tlv.length() > 300 ? tlv.substring(0, 300) + "…" : tlv);
     }
 }
