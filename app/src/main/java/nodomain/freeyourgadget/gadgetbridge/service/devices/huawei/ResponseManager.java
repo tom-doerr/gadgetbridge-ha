@@ -25,6 +25,7 @@ import java.util.Collections;
 import java.util.List;
 
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiPacket;
+import nodomain.freeyourgadget.gadgetbridge.devices.huawei.HuaweiTLV;
 import nodomain.freeyourgadget.gadgetbridge.devices.huawei.packets.FileUpload;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests.Request;
 
@@ -38,6 +39,8 @@ public class ResponseManager {
     private HuaweiPacket receivedPacket;
     private final AsynchronousResponse asynchronousResponse;
     private final HuaweiSupportProvider support;
+
+    private final java.util.Set<String> unaskedKinds = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
     public ResponseManager(HuaweiSupportProvider support) {
         this.asynchronousResponse = new AsynchronousResponse(support);
@@ -138,17 +141,52 @@ public class ResponseManager {
     }
 
     /**
-     * Everything the watch sends on its own (not an answer to a request), at INFO, so the remote debug log
-     * shows which service a button press or a watch feature talks to without the full packet log.
-     * File transfer chunks are left out: hundreds per upload.
+     * What the watch sends on its own (not an answer to a request), at INFO, the first time each kind arrives
+     * on this connection: so the remote debug log shows which service a button press or a watch feature talks
+     * to, without the full packet log. A kind = service, command and the names the packet carries (P2P and
+     * data-sync packets name their sending and receiving app); a data sync repeats one kind hundreds of times.
      */
-    private static void logUnasked(final HuaweiPacket packet) {
+    private void logUnasked(final HuaweiPacket packet) {
         if (packet.serviceId == FileUpload.id) {
             return;
         }
-        final String tlv = packet.getTlv() == null ? "no TLV" : packet.getTlv().toString();
-        LOG.info("Watch sent service 0x{} command 0x{} on its own: {}",
+        final HuaweiTLV tlv = packet.getTlv();
+        final StringBuilder kind = new StringBuilder()
+                .append(Integer.toHexString(packet.serviceId & 0xff)).append(' ')
+                .append(Integer.toHexString(packet.commandId & 0xff));
+        for (int tag = 1; tlv != null && tag <= 4; tag++) {
+            final String name = printable(tlv, tag);
+            if (name != null) {
+                kind.append(' ').append(name);
+            }
+        }
+        if (!unaskedKinds.add(kind.toString())) {
+            return;
+        }
+        final String text = tlv == null ? "no TLV" : tlv.toString();
+        LOG.info("Watch sent service 0x{} command 0x{} on its own (first of its kind on this connection): {}",
                 Integer.toHexString(packet.serviceId & 0xff), Integer.toHexString(packet.commandId & 0xff),
-                tlv.length() > 300 ? tlv.substring(0, 300) + "…" : tlv);
+                text.length() > 300 ? text.substring(0, 300) + "…" : text);
+    }
+
+    /** The tag's value when it is a readable name (at least 4 printable ASCII characters), else null. */
+    private static String printable(final HuaweiTLV tlv, final int tag) {
+        if (!tlv.contains(tag)) {
+            return null;
+        }
+        try {
+            final byte[] value = tlv.getBytes(tag);
+            if (value.length < 4) {
+                return null;
+            }
+            for (final byte b : value) {
+                if (b < 0x20 || b > 0x7e) {
+                    return null;
+                }
+            }
+            return new String(value, java.nio.charset.StandardCharsets.US_ASCII);
+        } catch (final HuaweiPacket.MissingTagException e) {  // handled: contains() said yes; treated as no name
+            return null;
+        }
     }
 }
