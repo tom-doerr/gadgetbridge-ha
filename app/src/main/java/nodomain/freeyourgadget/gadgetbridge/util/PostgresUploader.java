@@ -87,7 +87,7 @@ import nodomain.freeyourgadget.gadgetbridge.model.ActivitySample;
 
 /**
  * Uploads the complete sample history to a PostgreSQL database in a long/narrow
- * schema: (device_address, metric, sample_ts, value, unit). Unlike the Home
+ * schema: (device_address, metric, sample_ts, value, unit, received_at = the server's arrival time). Unlike the Home
  * Assistant uploader this sink receives everything, including high-volume series
  * that do not fit HA's sensor model (per-minute temperature, sleep stages,
  * workout point data). A persisted per-source cursor makes the backfill
@@ -398,6 +398,8 @@ public final class PostgresUploader {
                     + "sample_ts TIMESTAMPTZ NOT NULL,"
                     + "value DOUBLE PRECISION NOT NULL,"
                     + "unit TEXT,"
+                    // when the row arrived (its first upload: re-uploads are ON CONFLICT DO NOTHING), set by the server
+                    + "received_at TIMESTAMPTZ DEFAULT now(),"
                     + "PRIMARY KEY (device_address, metric, sample_ts))");
             statement.execute("CREATE INDEX IF NOT EXISTS " + table + "_metric_ts_idx ON " + table + " (metric, sample_ts)");
         }
