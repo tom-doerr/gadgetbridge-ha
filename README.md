@@ -141,9 +141,11 @@ am broadcast --user 0 -p nodomain.freeyourgadget.gadgetbridge.ha \
 (Home Assistant's companion app can send that broadcast: `command_broadcast_intent` with
 `intent_package_name` and `intent_action`.) What the app then does:
 
-- It first reads the watch's own alarm list. A new alarm goes into an unused slot; alarms it did
-  not set, and alarms of its own that were changed on the watch, are never touched. A full watch
-  keeps its alarms and the log says so.
+- It first reads the watch's own alarm list. A new alarm goes into an unused slot. A watch without
+  one lends the slot of its last switched-off one-time alarm (a spent alarm): that alarm is put back
+  as it was once the server's alarm is over or dropped. Alarms that are switched on, repeating
+  alarms, and alarms of its own that were changed on the watch are never touched; if no slot can be
+  had, the log says so (`no-slot`).
 - After the watch has answered, the list is read again. The log line
   `Watch alarm <id>: confirmed - …` is written only when the watch's list shows the alarm switched
   on; `refused`, `missed`, `no-slot`, `gone`, `waiting`, `removed` and `done` are the other outcomes.

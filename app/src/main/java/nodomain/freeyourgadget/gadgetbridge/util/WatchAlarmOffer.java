@@ -114,14 +114,16 @@ public final class WatchAlarmOffer {
     static void check(final Context app) throws Exception {
         final SharedPreferences prefs = GBApplication.getPrefs().getPreferences();
         final String json = WatchFileOffer.get(BuildConfig.SELF_UPDATE_URL + "/" + OFFER);
-        if (json != null && !json.equals(prefs.getString(PREF_WANTED, ""))) {
+        final String keptBefore = prefs.getString(PREF_WANTED, "");
+        if (json != null && !json.equals(keptBefore)) {
             final List<WatchAlarmPlan.Wanted> wanted = WatchAlarmPlan.parse(json);  // throws: the list kept so far stays
-            prefs.edit().putString(PREF_WANTED, json).apply();
+            prefs.edit().putString(PREF_WANTED, json).commit();
             final StringBuilder ids = new StringBuilder();
             for (final WatchAlarmPlan.Wanted w : wanted) {
                 ids.append(ids.length() == 0 ? "" : ", ").append(w.id);
             }
-            LOG.info("The server wants {} alarm(s) on the watch: {}", wanted.size(), ids);
+            LOG.info("The server wants {} alarm(s) on the watch: {} (a new list: {} characters, the one kept before had {})",
+                    wanted.size(), ids, json.length(), keptBefore.length());
         }
         final String wantedJson = prefs.getString(PREF_WANTED, "");
         final String appliedJson = prefs.getString(PREF_APPLIED, "");

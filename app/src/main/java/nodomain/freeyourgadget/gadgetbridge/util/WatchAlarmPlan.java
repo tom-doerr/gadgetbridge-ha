@@ -42,11 +42,12 @@ import java.util.TreeMap;
  * Which alarm slots of the watch to change so that it holds the alarms the server wants: the logic of
  * {@link WatchAlarmOffer} without Android, the watch or the network.
  * <p>
- * Rules: only a slot the watch reports as unused is taken, and only a slot that still holds what this app put
- * there is changed or freed, so the wearer's own alarms and edits made on the watch stay. A watch alarm has a
- * time of day but no date: an alarm for one moment is set once that moment is the next time the watch shows its
- * hour and minute, and never after it has passed. An alarm counts as set only when the watch's own list, read
- * back, shows it.
+ * Rules: a slot the watch reports as unused is taken; a watch without one lends the slot of its last switched-off
+ * one-time alarm (a spent alarm), which is put back as it was when this app's alarm is over or taken off. Only a
+ * slot that still holds what this app put there is changed or freed, so the wearer's other alarms and edits made
+ * on the watch stay. A watch alarm has a time of day but no date: an alarm for one moment is set once that moment
+ * is the next time the watch shows its hour and minute, and never after it has passed. An alarm counts as set
+ * only when the watch's own list, read back, shows it.
  */
 final class WatchAlarmPlan {
     /** Sent to the watch; its list has not shown it yet. Holds a slot. */
@@ -136,9 +137,13 @@ final class WatchAlarmPlan {
         final int repetition;
         final String title;
         final long atMillis;
+        /** The wearer's switched-off alarm whose slot this one borrowed, to put back; null = the slot was unused. */
+        @Nullable
+        final Slot lender;
 
         Applied(final String id, final String fingerprint, final String state, final int position, final int hour,
-                final int minute, final int repetition, final String title, final long atMillis) {
+                final int minute, final int repetition, final String title, final long atMillis,
+                @Nullable final Slot lender) {
             this.id = id;
             this.fingerprint = fingerprint;
             this.state = state;
@@ -148,6 +153,7 @@ final class WatchAlarmPlan {
             this.repetition = repetition;
             this.title = title;
             this.atMillis = atMillis;
+            this.lender = lender;
         }
 
         boolean holdsSlot() {
@@ -155,7 +161,9 @@ final class WatchAlarmPlan {
         }
 
         Applied as(final String newState, final int newPosition) {
-            return new Applied(id, fingerprint, newState, newPosition, hour, minute, repetition, title, atMillis);
+            // an alarm that holds no slot any more has given its slot back, or lost it to the wearer
+            return new Applied(id, fingerprint, newState, newPosition, hour, minute, repetition, title, atMillis,
+                    SENT.equals(newState) || CONFIRMED.equals(newState) ? lender : null);
         }
 
         String when() {
@@ -289,13 +297,15 @@ final class WatchAlarmPlan {
             final boolean over = a.atMillis != 0 && a.atMillis <= now;
             if (slot == null) {
                 if (!stillWanted) {
-                    r.messages.add(new Message(a.id, "removed", "no longer wanted, and the watch no longer holds " + what, false));
+                    r.messages.add(new Message(a.id, "removed", "no longer wanted, and the watch no longer holds " + what
+                            + giveBackIfEmpty(slots, a, r), false));
                 } else if (SENT.equals(a.state)) {
                     r.messages.add(new Message(a.id, REFUSED, "the watch's list does not show " + what
-                            + " after it was sent to slot " + a.position, true));
+                            + " after it was sent to slot " + a.position + giveBackIfEmpty(slots, a, r), true));
                     r.applied.put(a.id, a.as(REFUSED, a.position));
                 } else if (over) {
-                    r.messages.add(new Message(a.id, DONE, "its time has passed and the watch no longer holds it", false));
+                    r.messages.add(new Message(a.id, DONE, "its time has passed and the watch no longer holds it"
+                            + giveBackIfEmpty(slots, a, r), false));
                     r.applied.put(a.id, a.as(DONE, a.position));
                 } else {
                     r.messages.add(new Message(a.id, GONE, what + " was changed or removed on the watch: left as it is,"
@@ -305,15 +315,13 @@ final class WatchAlarmPlan {
                 continue;
             }
             if (!stillWanted) {
-                free(slots, slot, r);
                 r.messages.add(new Message(a.id, "removed", (w == null ? "the server no longer lists it" : "the server changed it")
-                        + ": taking " + what + " out of slot " + slot.position, false));
+                        + ": taking " + what + " out of slot " + slot.position + giveBack(slots, slot.position, a, r), false));
                 continue;
             }
             if (over && !slot.enabled) {
-                free(slots, slot, r);
                 r.messages.add(new Message(a.id, DONE, "its time has passed and the watch shows it switched off:"
-                        + " freeing slot " + slot.position, false));
+                        + " freeing slot " + slot.position + giveBack(slots, slot.position, a, r), false));
                 r.applied.put(a.id, a.as(DONE, slot.position));
                 continue;
             }
@@ -324,10 +332,15 @@ final class WatchAlarmPlan {
                         + "\" switched on in slot " + slot.position, false));
                 r.applied.put(a.id, a.as(CONFIRMED, slot.position));
             } else {
-                free(slots, slot, r);
                 r.messages.add(new Message(a.id, REFUSED, "the watch's list shows " + what + " switched off right after"
-                        + " it was sent switched on: freeing slot " + slot.position, true));
+                        + " it was sent switched on: freeing slot " + slot.position + giveBack(slots, slot.position, a, r), true));
                 r.applied.put(a.id, a.as(REFUSED, slot.position));
+            }
+        }
+        final Set<Integer> held = new HashSet<>();  // slots that hold this app's alarms: not to adopt or borrow
+        for (final Applied a : r.applied.values()) {
+            if (a.holdsSlot()) {
+                held.add(a.position);
             }
         }
 
@@ -344,7 +357,7 @@ final class WatchAlarmPlan {
                 if (w.atMillis <= now) {
                     r.messages.add(new Message(w.id, MISSED, "its time (" + at.toLocalDateTime()
                             + ") passed before the watch could be given it: not set", true));
-                    r.applied.put(w.id, new Applied(w.id, w.fingerprint(), MISSED, -1, hour, minute, 0, w.title, w.atMillis));
+                    r.applied.put(w.id, new Applied(w.id, w.fingerprint(), MISSED, -1, hour, minute, 0, w.title, w.atMillis, null));
                     continue;
                 }
                 if (nextRing(hour, minute, now, zone) != w.atMillis) {
@@ -353,20 +366,75 @@ final class WatchAlarmPlan {
                     continue;
                 }
             }
-            final Applied a = new Applied(w.id, w.fingerprint(), SENT, -1, hour, minute, w.repetition, w.title, w.atMillis);
-            final Slot free = firstFree(slots);
-            if (free == null) {
-                r.waiting.add(new Message(w.id, "no-slot", "the watch has no unused alarm slot for " + a.when()
-                        + " \"" + w.title + "\"", true));
+            final Applied a = new Applied(w.id, w.fingerprint(), SENT, -1, hour, minute, w.repetition, w.title, w.atMillis, null);
+            final String what = a.when() + " \"" + w.title + "\"";
+            Slot there = null;  // the watch holds it already: this app's memory of setting it was lost
+            for (final Slot slot : slots.values()) {
+                if (there == null && !held.contains(slot.position) && slot.enabled && holds(slot, a)
+                        && slot.title.trim().equals(w.title)) {
+                    there = slot;
+                }
+            }
+            if (there != null) {
+                held.add(there.position);
+                r.applied.put(w.id, a.as(CONFIRMED, there.position));
+                r.messages.add(new Message(w.id, CONFIRMED, "the watch's list already shows " + what
+                        + " switched on in slot " + there.position, false));
                 continue;
             }
-            final Slot set = new Slot(free.position, false, false, true, hour, minute, w.repetition, w.title);
+            Slot target = firstFree(slots);
+            final Slot lender = target == null ? lastSpent(slots, held) : null;
+            if (target == null) {
+                target = lender;
+            }
+            if (target == null) {
+                r.waiting.add(new Message(w.id, "no-slot", "the watch has no unused alarm slot for " + what
+                        + " and no switched-off one-time alarm to lend one", true));
+                continue;
+            }
+            final Slot set = new Slot(target.position, false, false, true, hour, minute, w.repetition, w.title);
             slots.put(set.position, set);
             r.write.put(set.position, set);
-            r.applied.put(w.id, a.as(SENT, set.position));
-            r.messages.add(new Message(w.id, SENT, "sending " + a.when() + " \"" + w.title + "\" to slot " + set.position, false));
+            held.add(set.position);
+            r.applied.put(w.id, new Applied(w.id, w.fingerprint(), SENT, set.position, hour, minute, w.repetition,
+                    w.title, w.atMillis, lender));
+            r.messages.add(new Message(w.id, SENT, "sending " + what + " to slot " + set.position + (lender == null ? ""
+                    : " in place of the switched-off " + text(lender) + ", which comes back when this alarm is over"), false));
         }
         return r;
+    }
+
+    /** Takes this app's alarm out of the slot: the lender's alarm comes back, or the slot is unused again. */
+    private static String giveBack(final TreeMap<Integer, Slot> slots, final int position, final Applied a, final Result r) {
+        final Slot back = a.lender == null ? Slot.free(position)
+                : new Slot(position, false, false, false, a.lender.hour, a.lender.minute, a.lender.repetition, a.lender.title);
+        slots.put(position, back);
+        r.write.put(position, back);
+        return a.lender == null ? "" : "; slot " + position + " holds the switched-off " + text(a.lender) + " again";
+    }
+
+    /** The watch dropped this app's alarm by itself: a lender's alarm comes back if the slot is still unused. */
+    private static String giveBackIfEmpty(final TreeMap<Integer, Slot> slots, final Applied a, final Result r) {
+        final Slot now = slots.get(a.position);
+        if (a.lender == null || now == null || !now.unused || now.reserved) {
+            return "";
+        }
+        return giveBack(slots, a.position, a, r);
+    }
+
+    /** The last slot with a switched-off one-time alarm that is not this app's: a spent alarm. */
+    @Nullable
+    private static Slot lastSpent(final TreeMap<Integer, Slot> slots, final Set<Integer> held) {
+        for (final Slot slot : slots.descendingMap().values()) {
+            if (!slot.reserved && !slot.unused && !slot.enabled && slot.repetition == 0 && !held.contains(slot.position)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
+    private static String text(final Slot slot) {
+        return time(slot.hour, slot.minute) + " " + days(slot.repetition) + " \"" + slot.title + "\"";
     }
 
     /**
@@ -459,12 +527,6 @@ final class WatchAlarmPlan {
         return null;
     }
 
-    private static void free(final TreeMap<Integer, Slot> slots, final Slot slot, final Result r) {
-        final Slot freed = Slot.free(slot.position);
-        slots.put(freed.position, freed);
-        r.write.put(freed.position, freed);
-    }
-
     static String time(final int hour, final int minute) {
         return String.format(Locale.ROOT, "%02d:%02d", hour, minute);
     }
@@ -485,7 +547,7 @@ final class WatchAlarmPlan {
     static String appliedToJson(final Map<String, Applied> applied) throws JSONException {
         final JSONObject out = new JSONObject();
         for (final Applied a : applied.values()) {
-            out.put(a.id, new JSONObject()
+            final JSONObject o = new JSONObject()
                     .put("fingerprint", a.fingerprint)
                     .put("state", a.state)
                     .put("position", a.position)
@@ -493,7 +555,15 @@ final class WatchAlarmPlan {
                     .put("minute", a.minute)
                     .put("repetition", a.repetition)
                     .put("title", a.title)
-                    .put("at", a.atMillis));
+                    .put("at", a.atMillis);
+            if (a.lender != null) {
+                o.put("lender", new JSONObject()
+                        .put("hour", a.lender.hour)
+                        .put("minute", a.lender.minute)
+                        .put("repetition", a.lender.repetition)
+                        .put("title", a.lender.title));
+            }
+            out.put(a.id, o);
         }
         return out.toString();
     }
@@ -507,8 +577,12 @@ final class WatchAlarmPlan {
         for (final Iterator<String> ids = in.keys(); ids.hasNext(); ) {
             final String id = ids.next();
             final JSONObject o = in.getJSONObject(id);
-            applied.put(id, new Applied(id, o.getString("fingerprint"), o.getString("state"), o.getInt("position"),
-                    o.getInt("hour"), o.getInt("minute"), o.getInt("repetition"), o.getString("title"), o.getLong("at")));
+            final JSONObject l = o.optJSONObject("lender");
+            final int position = o.getInt("position");
+            applied.put(id, new Applied(id, o.getString("fingerprint"), o.getString("state"), position,
+                    o.getInt("hour"), o.getInt("minute"), o.getInt("repetition"), o.getString("title"), o.getLong("at"),
+                    l == null ? null : new Slot(position, false, false, false, l.getInt("hour"), l.getInt("minute"),
+                            l.getInt("repetition"), l.getString("title"))));
         }
         return applied;
     }

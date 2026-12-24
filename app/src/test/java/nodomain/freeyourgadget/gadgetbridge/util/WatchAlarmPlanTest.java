@@ -267,9 +267,10 @@ public class WatchAlarmPlanTest {
     public void aFullWatchKeepsItsAlarms() throws Exception {
         final List<Slot> full = new ArrayList<>();
         full.add(new Slot(0, true, true, false, 0, 0, 0, ""));
-        for (int position = 1; position <= 5; position++) {
-            full.add(new Slot(position, false, false, false, 6, position, 0, ""));  // switched off, but the wearer's
+        for (int position = 1; position <= 4; position++) {
+            full.add(new Slot(position, false, false, true, 6, position, 0, "Alarm"));  // waiting to ring
         }
+        full.add(new Slot(5, false, false, false, 6, 30, 31, "Work"));  // switched off for the holidays: not spent
         final List<Wanted> wanted = once("reset", "2026-12-25T08:30", "Press Reset");
         final long now = at("2026-12-25T00:30:00");
         final Result r = WatchAlarmPlan.plan(full, wanted, NONE, now, BERLIN);
@@ -277,6 +278,78 @@ public class WatchAlarmPlanTest {
         assertEquals("no-slot", r.waiting.get(0).state);
         assertTrue(r.waiting.get(0).error);
         assertTrue(WatchAlarmPlan.due(wanted, NONE, now, BERLIN));  // a slot may be free at the next look
+    }
+
+    /** A watch like the one this was built for: every slot holds an old one-time alarm, switched off. */
+    private static List<Slot> spent() {
+        final List<Slot> slots = new ArrayList<>();
+        final int[][] times = {{6, 0}, {13, 30}, {14, 19}, {15, 0}, {15, 49}};
+        for (int position = 0; position < times.length; position++) {
+            slots.add(new Slot(position, false, false, false, times[position][0], times[position][1], 0, "Alarm"));
+        }
+        return slots;
+    }
+
+    @Test
+    public void aWatchFullOfSpentAlarmsLendsItsLastSlotAndGetsItBack() throws Exception {
+        final List<Wanted> wanted = once("reset", "2026-12-25T08:30", "Press Reset");
+        final long now = at("2026-12-25T00:30:00");
+        final Result sent = WatchAlarmPlan.plan(spent(), wanted, NONE, now, BERLIN);
+        assertEquals(Collections.singleton(4), sent.write.keySet());
+        assertTrue(sent.messages.get(0).text.contains("in place of the switched-off 15:49 once \"Alarm\""));
+        final List<Slot> holding = after(spent(), sent);
+        // what was done is kept as text between runs: the lender must survive that
+        final Map<String, Applied> kept = WatchAlarmPlan.appliedFromJson(WatchAlarmPlan.appliedToJson(
+                WatchAlarmPlan.plan(holding, wanted, sent.applied, now, BERLIN).applied));
+        assertEquals(WatchAlarmPlan.CONFIRMED, kept.get("reset").state);
+
+        // rung and switched off: the old alarm is back as it was
+        final long after = at("2026-12-25T09:00:00");
+        final List<Slot> rung = spent();
+        rung.set(4, new Slot(4, false, false, false, 8, 30, 0, "Press Reset"));
+        final Result done = WatchAlarmPlan.plan(rung, wanted, kept, after, BERLIN);
+        final Slot back = done.write.get(4);
+        assertEquals("15:49 once Alarm off", WatchAlarmPlan.time(back.hour, back.minute) + " "
+                + WatchAlarmPlan.days(back.repetition) + " " + back.title + (back.enabled || back.unused ? " ?" : " off"));
+        assertTrue(done.messages.get(0).text.contains("holds the switched-off 15:49 once \"Alarm\" again"));
+        // the watch deleted the rung alarm itself: back as well
+        final List<Slot> deleted = spent();
+        deleted.set(4, Slot.free(4));
+        assertEquals(15, WatchAlarmPlan.plan(deleted, wanted, kept, after, BERLIN).write.get(4).hour);
+        // taken off the list before it rang: back as well
+        final Result dropped = WatchAlarmPlan.plan(holding, WatchAlarmPlan.parse("{\"alarms\": []}"), kept, now, BERLIN);
+        assertEquals(49, dropped.write.get(4).minute);
+        assertFalse(dropped.write.get(4).enabled);
+    }
+
+    @Test
+    public void twoAlarmsBorrowTwoSlotsAndItsOwnSwitchedOffAlarmIsNotLent() throws Exception {
+        final List<Wanted> one = once("a", "2026-12-25T08:30", "A");
+        final long now = at("2026-12-25T00:30:00");
+        final Result first = WatchAlarmPlan.plan(spent(), one, NONE, now, BERLIN);
+        final List<Slot> holding = after(spent(), first);
+        final Map<String, Applied> applied = WatchAlarmPlan.plan(holding, one, first.applied, now, BERLIN).applied;
+        // the wearer switches A off on the watch: a switched-off one-time alarm, but this app's own
+        holding.set(4, new Slot(4, false, false, false, 8, 30, 0, "A"));
+        final List<Wanted> two = WatchAlarmPlan.parse("{\"alarms\": ["
+                + "{\"id\": \"a\", \"title\": \"A\", \"at\": \"2026-12-25T08:30:00+01:00\"},"
+                + "{\"id\": \"b\", \"title\": \"B\", \"at\": \"2026-12-25T09:30:00+01:00\"}]}");
+        final Result second = WatchAlarmPlan.plan(holding, two, applied, now, BERLIN);
+        assertEquals(Collections.singleton(3), second.write.keySet());
+        assertEquals(15, second.applied.get("b").lender.hour);
+        assertEquals(0, second.applied.get("b").lender.minute);
+    }
+
+    @Test
+    public void anAlarmTheWatchAlreadyHoldsIsNotSetTwice() throws Exception {
+        // the app's memory is gone (new phone, restored backup), the watch still holds the alarm
+        final List<Wanted> wanted = once("reset", "2026-12-25T08:30", "Press Reset");
+        final List<Slot> holding = watch();
+        holding.set(3, new Slot(3, false, false, true, 8, 30, 0, "Press Reset"));
+        final Result r = WatchAlarmPlan.plan(holding, wanted, NONE, at("2026-12-25T00:30:00"), BERLIN);
+        assertTrue(r.write.isEmpty());
+        assertEquals(Arrays.asList("reset:confirmed"), states(r));
+        assertEquals(3, r.applied.get("reset").position);
     }
 
     @Test
