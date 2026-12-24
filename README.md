@@ -117,6 +117,43 @@ debug log upload is on) the app downloads the file, checks the hash and sends it
 as the install screen's Install button would. Each hash is handled once; publish a changed file
 to send again. The app's log says what happened, including the watch's answer.
 
+### Alarms for the watch from the update server
+
+Alarms can be set on the watch without touching the phone (Huawei watches that report their
+alarm list). Put `watch-alarms.json` next to `version.json`: the whole list of alarms wanted on
+the watch.
+
+```json
+{"alarms": [
+  {"id": "call", "title": "Call the dentist", "at": "2026-12-25T08:30:00+01:00"},
+  {"id": "pills", "title": "Pills", "time": "07:15", "days": ["mon", "tue", "wed", "thu", "fri"]}
+]}
+```
+
+`at` rings once at that moment; `time` + `days` rings every such day in the watch's local time.
+The app reads the list at the same checks as `watch-install.json`, and at once when it receives
+
+```
+am broadcast --user 0 -p nodomain.freeyourgadget.gadgetbridge.ha \
+  -a nodomain.freeyourgadget.gadgetbridge.command.CHECK_OFFERS
+```
+
+(Home Assistant's companion app can send that broadcast: `command_broadcast_intent` with
+`intent_package_name` and `intent_action`.) What the app then does:
+
+- It first reads the watch's own alarm list. A new alarm goes into an unused slot; alarms it did
+  not set, and alarms of its own that were changed on the watch, are never touched. A full watch
+  keeps its alarms and the log says so.
+- After the watch has answered, the list is read again. The log line
+  `Watch alarm <id>: confirmed - …` is written only when the watch's list shows the alarm switched
+  on; `refused`, `missed`, `no-slot`, `gone`, `waiting`, `removed` and `done` are the other outcomes.
+- A watch alarm has a time of day and no date. An `at` alarm is sent once its moment is the next
+  such time of day, and never after it has passed (so it cannot ring a day late).
+- An alarm dropped from the list is taken off the watch. A one-time alarm's slot is freed after its
+  time once the watch shows it switched off.
+- No `watch-alarms.json` on the server leaves everything as it is; `{"alarms": []}` takes the
+  app's alarms off the watch.
+
 ## Building
 
 Standard Gadgetbridge build (`./gradlew assembleMainlineDebug`), with two fork-specific

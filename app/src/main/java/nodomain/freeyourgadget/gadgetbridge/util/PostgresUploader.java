@@ -124,6 +124,7 @@ public final class PostgresUploader {
                 RUNNING.set(false);
             }
             WatchFileOffer.checkSoon(GBApplication.getContext());  // a file the server offers for the watch
+            WatchAlarmOffer.checkSoon(GBApplication.getContext());  // alarms the server wants on the watch
         });
     }
 

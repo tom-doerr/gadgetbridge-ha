@@ -306,6 +306,7 @@ public final class PostgresLogUploader {
             // this one, an offer would wait for the next fetch or until someone opens the app.
             updateCheckedAt = System.currentTimeMillis();
             WatchFileOffer.checkSoon(context);
+            WatchAlarmOffer.checkSoon(context);
         }
         FLUSH_SCHEDULED.set(false);
         if (!BUFFER.isEmpty()) {

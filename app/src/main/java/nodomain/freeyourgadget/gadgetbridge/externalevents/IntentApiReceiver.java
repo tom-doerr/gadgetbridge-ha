@@ -51,6 +51,8 @@ import nodomain.freeyourgadget.gadgetbridge.model.NotificationType;
 import nodomain.freeyourgadget.gadgetbridge.model.RecordedDataTypes;
 import nodomain.freeyourgadget.gadgetbridge.util.FileUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.Prefs;
+import nodomain.freeyourgadget.gadgetbridge.util.WatchAlarmOffer;
+import nodomain.freeyourgadget.gadgetbridge.util.WatchFileOffer;
 import nodomain.freeyourgadget.gadgetbridge.util.backup.PeriodicZipExporter;
 
 public class IntentApiReceiver extends BroadcastReceiver {
@@ -59,6 +61,8 @@ public class IntentApiReceiver extends BroadcastReceiver {
     private static final String msgDebugNotAllowed = "Intent API Allow Debug Commands not allowed";
 
     public static final String COMMAND_ACTIVITY_SYNC = "nodomain.freeyourgadget.gadgetbridge.command.ACTIVITY_SYNC";
+    // The fork: look now for what the update server offers for the watch (a file to install, alarms to set)
+    public static final String COMMAND_CHECK_OFFERS = "nodomain.freeyourgadget.gadgetbridge.command.CHECK_OFFERS";
     @Deprecated
     public static final String COMMAND_TRIGGER_EXPORT = "nodomain.freeyourgadget.gadgetbridge.command.TRIGGER_EXPORT";
     public static final String COMMAND_TRIGGER_DATABASE_EXPORT = "nodomain.freeyourgadget.gadgetbridge.command.TRIGGER_DATABASE_EXPORT";
@@ -83,6 +87,13 @@ public class IntentApiReceiver extends BroadcastReceiver {
         final Prefs prefs = GBApplication.getPrefs();
 
         switch (intent.getAction()) {
+            case COMMAND_CHECK_OFFERS:
+                // No setting guards it: the app makes the same check on its own, this only makes it now.
+                LOG.info("Checking the update server's offers for the watch now");
+                WatchFileOffer.checkSoon(context);
+                WatchAlarmOffer.checkSoon(context);
+                break;
+
             case COMMAND_ACTIVITY_SYNC:
                 // The fork: on by default, so a desktop can ask for a fresh watch fetch (through Home Assistant's
                 // companion app, command_broadcast_intent) without a setting on the phone first.
@@ -263,6 +274,7 @@ public class IntentApiReceiver extends BroadcastReceiver {
     public IntentFilter buildFilter() {
         final IntentFilter intentFilter = new IntentFilter();
         intentFilter.addAction(COMMAND_ACTIVITY_SYNC);
+        intentFilter.addAction(COMMAND_CHECK_OFFERS);
         intentFilter.addAction(COMMAND_TRIGGER_EXPORT);
         intentFilter.addAction(COMMAND_TRIGGER_DATABASE_EXPORT);
         intentFilter.addAction(COMMAND_TRIGGER_ZIP_EXPORT);

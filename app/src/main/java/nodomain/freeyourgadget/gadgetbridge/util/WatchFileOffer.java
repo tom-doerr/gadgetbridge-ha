@@ -162,7 +162,7 @@ public final class WatchFileOffer {
 
     /** null = the server has no such file (HTTP 404). */
     @Nullable
-    private static String get(final String url) throws Exception {
+    static String get(final String url) throws Exception {
         final HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setConnectTimeout(20_000);
         connection.setReadTimeout(60_000);

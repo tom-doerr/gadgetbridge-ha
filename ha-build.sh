@@ -2,7 +2,8 @@
 # Builds the fork's debug app (nodomain.freeyourgadget.gadgetbridge.ha) and publishes it: gadgetbridge-ha.apk
 # first, version.json last, into $GB_PUBLISH_DIR, served at GB_SELF_UPDATE_URL. The app does not install its own
 # updates (it did until December 2026): a separate installer app on the phone watches version.json and installs
-# a newer build over the running one. The app itself reads only watch-install.json there (util/WatchFileOffer).
+# a newer build over the running one. The app itself reads only watch-install.json (util/WatchFileOffer) and
+# watch-alarms.json (util/WatchAlarmOffer) there.
 # `ha-build.sh --no-publish` builds and tests only: the phone keeps its version.
 #
 # Machine details stay out of this public repo: they come from ~/.config/gadgetbridge-ha/build.env, e.g.
@@ -30,7 +31,7 @@ systemd-run --user --scope -q -p MemoryMax=9G --nice=19 env ANDROID_HOME="$ANDRO
     "-PgbVoiceNoteUrl=${GB_VOICE_NOTE_URL:-}" "-PgbVoiceNoteToken=${GB_VOICE_NOTE_TOKEN:-}" \
     "-PgbStoreFile=$GB_STORE_FILE" "-PgbStorePassword=$GB_STORE_PASSWORD" \
     "-PgbKeyAlias=$GB_KEY_ALIAS" "-PgbKeyPassword=$GB_KEY_PASSWORD" \
-    testMainlineDebugUnitTest --tests '*PostgresUploader*' --tests '*PostgresLogUploader*' --tests '*WatchFileOffer*' --tests '*VoiceNoteTest*' assembleMainlineDebug
+    testMainlineDebugUnitTest --tests '*PostgresUploader*' --tests '*PostgresLogUploader*' --tests '*WatchFileOffer*' --tests '*VoiceNoteTest*' --tests '*WatchAlarmPlan*' assembleMainlineDebug
 apk=app/build/outputs/apk/mainline/debug/app-mainline-debug.apk
 if [ "${1:-}" = "--no-publish" ]; then
     echo "built $name ($code), not published: $apk"

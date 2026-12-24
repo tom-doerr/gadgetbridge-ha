@@ -237,6 +237,7 @@ import nodomain.freeyourgadget.gadgetbridge.util.DateTimeUtils;
 import nodomain.freeyourgadget.gadgetbridge.util.GB;
 import nodomain.freeyourgadget.gadgetbridge.util.MediaManager;
 import nodomain.freeyourgadget.gadgetbridge.util.StringUtils;
+import nodomain.freeyourgadget.gadgetbridge.util.WatchAlarmOffer;
 import nodomain.freeyourgadget.gadgetbridge.util.preferences.DevicePrefs;
 
 public class HuaweiSupportProvider {
@@ -1097,17 +1098,46 @@ public class HuaweiSupportProvider {
     }
 
     private void getAlarms() {
-        if (!getDeviceState().supportsChangingAlarm())
+        if (!getDeviceState().supportsChangingAlarm()) {
+            WatchAlarmOffer.onWatchAlarmsUnreadable(getDevice());
             return;
+        }
 
         GetEventAlarmList getEventAlarmList = new GetEventAlarmList(this);
         getEventAlarmList.setFinalizeReq(new RequestCallback() {
+            // The fork: WatchAlarmOffer acts on the watch's lists once both are read and stored, and never on
+            // lists a timeout left as they were (a timeout ends in call() too).
+            private boolean listsRead = true;
+
+            @Override
+            public void timeout(Request request) {
+                listsRead = false;
+                super.timeout(request);
+            }
+
             @Override
             public void call() {
-                if (!getDeviceState().supportsSmartAlarm(getDevice()))
-                    return; // Don't get smart alarms when not supported
+                if (!getDeviceState().supportsSmartAlarm(getDevice())) {
+                    // Don't get smart alarms when not supported
+                    if (listsRead)
+                        WatchAlarmOffer.onWatchAlarmsRead(getDevice());
+                    return;
+                }
 
                 GetSmartAlarmList getSmartAlarmList = new GetSmartAlarmList(HuaweiSupportProvider.this);
+                getSmartAlarmList.setFinalizeReq(new RequestCallback() {
+                    @Override
+                    public void timeout(Request request) {
+                        listsRead = false;
+                        super.timeout(request);
+                    }
+
+                    @Override
+                    public void call() {
+                        if (listsRead)
+                            WatchAlarmOffer.onWatchAlarmsRead(getDevice());
+                    }
+                });
                 try {
                     getSmartAlarmList.doPerform();
                 } catch (IOException e) {
@@ -1284,6 +1314,7 @@ public class HuaweiSupportProvider {
                     setArterialStiffnessDetection();
                     break;
                 case DeviceSettingsPreferenceConst.PREF_FORCE_ENABLE_SMART_ALARM:
+                case WatchAlarmOffer.CONFIG_READ_ALARMS:
                     getAlarms();
                     break;
                 case HuaweiConstants.PREF_HUAWEI_DEBUG_REQUEST:
@@ -1787,6 +1818,14 @@ public class HuaweiSupportProvider {
                 eventAlarmReq.addEventAlarm(alarm, !smartAlarmEnabled);
             }
         }
+        // The fork: once the watch has answered, read its lists again, so the database holds what the watch
+        // really has and WatchAlarmOffer learns from the watch itself whether its alarms were taken.
+        eventAlarmReq.setFinalizeReq(new RequestCallback() {
+            @Override
+            public void call() {
+                getAlarms();
+            }
+        });
         try {
             if (smartAlarmEnabled)
                 smartAlarmReq.doPerform();
