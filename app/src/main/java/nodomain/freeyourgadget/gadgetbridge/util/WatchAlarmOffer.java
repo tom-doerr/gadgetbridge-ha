@@ -172,8 +172,8 @@ public final class WatchAlarmOffer {
             waiting.append(waiting.length() == 0 ? "" : "; ").append(message);
             waitingError |= message.error;
         }
-        say(waiting.toString(), waitingError);
-        if (!r.messages.isEmpty()) {
+        final boolean said = say(waiting.toString(), waitingError);
+        if (said || !r.messages.isEmpty()) {
             LOG.info("{}'s alarm list: {}", device.getAliasOrName(), describe(slots));
         }
         final String newApplied = WatchAlarmPlan.appliedToJson(r.applied);
@@ -230,22 +230,27 @@ public final class WatchAlarmOffer {
                     .append(WatchAlarmPlan.days(slot.repetition)).append(slot.enabled ? " on \"" : " off \"")
                     .append(slot.title).append("\"; ");
         }
-        return out.append(unused).append(" unused").toString();
+        return out.append(unused).append(" of ").append(slots.size()).append(" slots unused").toString();
     }
 
-    /** Logs a standing condition once, not at every check; "" = it is over. */
-    private static void say(final String message, final boolean error) {
+    /**
+     * Logs a standing condition once, not at every check; "" = it is over.
+     *
+     * @return whether it was logged now
+     */
+    private static boolean say(final String message, final boolean error) {
         if (message.equals(lastSaid)) {
-            return;
+            return false;
         }
         lastSaid = message;
         if (message.isEmpty()) {
-            return;
+            return false;
         }
         if (error) {
             LOG.error(message);
         } else {
             LOG.info(message);
         }
+        return true;
     }
 }
