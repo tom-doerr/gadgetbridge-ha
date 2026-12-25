@@ -316,6 +316,24 @@ public class WatchAlarmPlanTest {
         final List<Slot> deleted = spent();
         deleted.set(4, Slot.free(4));
         assertEquals(15, WatchAlarmPlan.plan(deleted, wanted, kept, after, BERLIN).write.get(4).hour);
+        // ... also on a watch that sorts its alarms by time and so numbers them anew (the GT 6 Pro does)
+        final List<Slot> sorted = spent();
+        sorted.set(1, new Slot(1, false, false, true, 8, 30, 0, "Press Reset"));
+        sorted.set(2, new Slot(2, false, false, false, 13, 30, 0, "Alarm"));
+        sorted.set(3, new Slot(3, false, false, false, 14, 19, 0, "Alarm"));
+        sorted.set(4, new Slot(4, false, false, false, 15, 0, 0, "Alarm"));
+        final Map<String, Applied> moved = WatchAlarmPlan.plan(sorted, wanted, sent.applied, now, BERLIN).applied;
+        assertEquals(1, moved.get("reset").position);
+        sorted.remove(1);  // rung and deleted: four alarms, numbered 0 to 3, and an unused slot 4
+        final List<Slot> four = new ArrayList<>();
+        for (int position = 0; position < sorted.size(); position++) {
+            final Slot s = sorted.get(position);
+            four.add(new Slot(position, false, false, false, s.hour, s.minute, 0, s.title));
+        }
+        four.add(Slot.free(4));
+        final Result returned = WatchAlarmPlan.plan(four, wanted, moved, after, BERLIN);
+        assertEquals(Collections.singleton(4), returned.write.keySet());
+        assertEquals(49, returned.write.get(4).minute);
         // taken off the list before it rang: back as well
         final Result dropped = WatchAlarmPlan.plan(holding, WatchAlarmPlan.parse("{\"alarms\": []}"), kept, now, BERLIN);
         assertEquals(49, dropped.write.get(4).minute);

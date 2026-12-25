@@ -413,13 +413,13 @@ final class WatchAlarmPlan {
         return a.lender == null ? "" : "; slot " + position + " holds the switched-off " + text(a.lender) + " again";
     }
 
-    /** The watch dropped this app's alarm by itself: a lender's alarm comes back if the slot is still unused. */
+    /**
+     * The watch dropped this app's alarm by itself: a lender's alarm comes back into an unused slot, if there is
+     * one. Not necessarily the recorded slot: a watch that sorts its alarms numbers them anew.
+     */
     private static String giveBackIfEmpty(final TreeMap<Integer, Slot> slots, final Applied a, final Result r) {
-        final Slot now = slots.get(a.position);
-        if (a.lender == null || now == null || !now.unused || now.reserved) {
-            return "";
-        }
-        return giveBack(slots, a.position, a, r);
+        final Slot unused = a.lender == null ? null : firstFree(slots);
+        return unused == null ? "" : giveBack(slots, unused.position, a, r);
     }
 
     /** The last slot with a switched-off one-time alarm that is not this app's: a spent alarm. */
