@@ -139,7 +139,9 @@ am broadcast --user 0 -p nodomain.freeyourgadget.gadgetbridge.ha \
 ```
 
 (Home Assistant's companion app can send that broadcast: `command_broadcast_intent` with
-`intent_package_name` and `intent_action`.) What the app then does:
+`intent_package_name` and `intent_action`.) The broadcast also makes the app read the watch's alarm
+list and write it to the log (`… alarm list: slot 0 06:00 once off "Alarm"; …`), which answers
+"which alarms does the watch hold right now". What the app does with the server's list:
 
 - It first reads the watch's own alarm list. A new alarm goes into an unused slot. A watch without
   one lends the slot of its last switched-off one-time alarm (a spent alarm): that alarm is put back
