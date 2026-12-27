@@ -16,6 +16,9 @@
     along with this program.  If not, see <https://www.gnu.org/licenses/>. */
 package nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.requests;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,6 +28,7 @@ import nodomain.freeyourgadget.gadgetbridge.entities.Alarm;
 import nodomain.freeyourgadget.gadgetbridge.service.devices.huawei.HuaweiSupportProvider;
 
 public class GetEventAlarmList extends Request {
+    private static final Logger LOG = LoggerFactory.getLogger(GetEventAlarmList.class);
 
     public GetEventAlarmList(HuaweiSupportProvider support) {
         super(support);
@@ -65,6 +69,12 @@ public class GetEventAlarmList extends Request {
         byte usedBitmap = 0;
 
         for (Alarms.EventAlarm eventAlarm : ((Alarms.EventAlarmsList.Response) receivedPacket).eventAlarms) {
+            if (eventAlarm.index < 1 || eventAlarm.index > 5) {
+                // The fork: this code and the alarm screen assume five event alarms, numbered 1 to 5. A watch that
+                // reports another number holds an alarm the app cannot show or keep when it writes the list.
+                LOG.warn("The watch reports an event alarm with index {} ({}:{}): outside the five slots this app handles",
+                        eventAlarm.index, eventAlarm.startHour, eventAlarm.startMinute);
+            }
             alarms.add(new Alarm(
                     0,
                     0,

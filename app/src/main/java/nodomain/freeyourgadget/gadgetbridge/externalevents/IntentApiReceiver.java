@@ -91,7 +91,7 @@ public class IntentApiReceiver extends BroadcastReceiver {
                 // No setting guards it: the app makes the same check on its own, this only makes it now.
                 LOG.info("Checking the update server's offers for the watch now");
                 WatchFileOffer.checkSoon(context);
-                WatchAlarmOffer.checkSoon(context);
+                WatchAlarmOffer.checkAndReportSoon(context);  // and the log gets the watch's alarm list as it is now
                 break;
 
             case COMMAND_ACTIVITY_SYNC:

@@ -67,8 +67,19 @@ public final class WatchAlarmOffer {
     private static final ExecutorService EXECUTOR = Executors.newSingleThreadExecutor(r -> new Thread(r, "watch-alarm-offer"));
     private static final AtomicBoolean CHECK_QUEUED = new AtomicBoolean(false);
     private static volatile String lastSaid = "";
+    // the watch's alarm list is to be logged at its next read: asked for through the Intent API, or just written to
+    private static volatile boolean listWanted = false;
 
     private WatchAlarmOffer() {
+    }
+
+    /**
+     * As {@link #checkSoon}, and the watch's alarm list is read and logged whatever the server's list says: the
+     * answer to "which alarms does the watch hold right now".
+     */
+    public static void checkAndReportSoon(final Context context) {
+        listWanted = true;
+        checkSoon(context);
     }
 
     /**
@@ -128,12 +139,14 @@ public final class WatchAlarmOffer {
         }
         final String wantedJson = prefs.getString(PREF_WANTED, "");
         final String appliedJson = prefs.getString(PREF_APPLIED, "");
-        if (wantedJson.isEmpty() && appliedJson.isEmpty()) {
-            return;
-        }
-        if (!WatchAlarmPlan.due(kept(wantedJson), WatchAlarmPlan.appliedFromJson(appliedJson),
-                System.currentTimeMillis(), ZoneId.systemDefault())) {
-            return;
+        if (!listWanted) {
+            if (wantedJson.isEmpty() && appliedJson.isEmpty()) {
+                return;
+            }
+            if (!WatchAlarmPlan.due(kept(wantedJson), WatchAlarmPlan.appliedFromJson(appliedJson),
+                    System.currentTimeMillis(), ZoneId.systemDefault())) {
+                return;
+            }
         }
         final GBDevice device = watch();
         if (device == null) {
@@ -148,7 +161,9 @@ public final class WatchAlarmOffer {
         final SharedPreferences prefs = GBApplication.getPrefs().getPreferences();
         final String wantedJson = prefs.getString(PREF_WANTED, "");
         final String appliedJson = prefs.getString(PREF_APPLIED, "");
-        if (wantedJson.isEmpty() && appliedJson.isEmpty()) {
+        final boolean report = listWanted;
+        listWanted = false;
+        if (!report && wantedJson.isEmpty() && appliedJson.isEmpty()) {
             return;
         }
         final List<Alarm> alarms = new ArrayList<>(DBHelper.getAlarms(device));
@@ -176,7 +191,7 @@ public final class WatchAlarmOffer {
             waitingError |= message.error;
         }
         final boolean said = say(waiting.toString(), waitingError);
-        if (said || !r.messages.isEmpty()) {
+        if (said || report || !r.messages.isEmpty()) {
             LOG.info("{}'s alarm list: {}", device.getAliasOrName(), describe(slots));
         }
         final String newApplied = WatchAlarmPlan.appliedToJson(r.applied);
@@ -202,7 +217,9 @@ public final class WatchAlarmOffer {
         }
         LocalBroadcastManager.getInstance(GBApplication.getContext()).sendBroadcast(new Intent(DeviceService.ACTION_SAVE_ALARMS));
         // The support class reads the list again after the watch's answer, which brings this method up once more:
-        // then nothing is left to write and the alarms just sent are confirmed or reported as refused.
+        // then nothing is left to write and the alarms just sent are confirmed or reported as refused. That pass
+        // logs the list in any case, so the log also shows what the watch holds after an alarm was taken off.
+        listWanted = true;
         GBApplication.deviceService(device).onSetAlarms(new ArrayList<>(alarms));
     }
 
